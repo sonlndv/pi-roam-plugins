@@ -1,14 +1,72 @@
-# Generative UI
+[← Son’s Pi Roam plugin library](../README.md)
 
-`son.genui` adds interactive sections to finished Pi Roam answers. It's off by default for a new installation. Once enabled, the agent gets guidance, six authoring tools and a scoped approval tool automatically. You don't need to name the plugin or choose a layout. The model still has to choose and produce a suitable answer; renderer tests don't measure that judgment.
+# GenUI for Pi Roam
 
-## Try it
+GenUI turns parts of Pi’s replies into controls you can use inside the conversation. Select a bar to inspect its rows, move a slider to test a budget, or answer a question with a button. You can also play a video and open its cover beside the chat.
 
-- “Which report should I read? Give me a quick choice.” **Send Yes** or **Send No** sends that labelled answer immediately on an eligible harmless choice. **Add note** switches to an editable draft instead. Focus or a recommendation alone never sends.
-- “Compare $25 per lesson with a $1,200 pass for 40 lessons. Let me try other counts and pick a plan.” In **Session → + → GenUI gallery → Connected answer**, include the $1,000 estimate and select Pay per lesson and check for “Your choice: Pay per lesson”. Change 40 to 60. The estimate rises to $1,500 and the pass now costs less. **Review reply** still shows the initial estimate and your choice. An untouched recommendation that no longer applies would instead need a new answer or explicit deferral.
-- “Explain the approval process.” A flow diagram might help. “Compare plans for information only.” A labelled table may be enough. “What is the rate?” warrants prose. Ask for **plain text** to opt out, including when making a choice.
+[Install the library](../README.md#add-the-library-to-pi-roam) · [Changelog](CHANGELOG.md) · [Credits](#credits)
 
-The gallery has six editable native examples, including **Quick choice** and **Connected answer**, plus 103 legacy examples. It can't send; **Restart** clears preview state.
+## Get started
+
+1. Add the library using the link above. If it’s already installed, skip this step.
+2. Open **This Pi → Plugins** and turn on **Generative UI** (`son.genui`). It starts off by default.
+3. Open a chat and paste one of the prompts below. Pi chooses how to present the answer, so the exact layout can vary. Ask for **plain text** when you don’t want controls.
+
+**Want to try it without a model?** Open **Session → + → GenUI gallery**. Choose **Connected answer** and change the number of lessons from 40 to 60. At $25 per lesson the estimate changes from $1,000 to $1,500, making the $1,200 pass cheaper. The gallery is a sandbox: it cannot send replies. **Restart** resets the example.
+
+## Compare video views
+
+Start with sample numbers. No files or analytics account needed.
+
+> Which video got the most views? Show a GenUI interactive bar chart grouped by video with the daily rows underneath. Use these Friday, Saturday and Sunday views: Earthrise 320, 570, 910; Orion 170, 270, 460; Liftoff 90, 150, 260.
+
+**Try it:** Select **Earthrise**. Its three daily counts add up to **1,800** views, compared with 900 for Orion and 500 for Liftoff. You can inspect the rows without asking another question.
+
+## Test an ad budget
+
+Continue the chat, or use this prompt on its own:
+
+> Make an interactive GenUI slider for promoting Earthrise. Let me change the budget from $0 to $250 in $5 steps, starting at $50. Assume $10 per 1,000 impressions and a 2% click rate. Show estimated impressions, clicks and progress toward 20,000 impressions. This is a simulation only.
+
+**Try it:** Drag the slider to **$200**. The estimates should change as you drag.
+
+| Budget | Estimated impressions | Estimated clicks | Progress |
+| ---: | ---: | ---: | ---: |
+| $50 | 5,000 | 100 | 25% |
+| $125 | 12,500 | 250 | 62.5% |
+| $200 | 20,000 | 400 | 100% |
+
+These numbers use the assumptions in the prompt. Moving the slider doesn’t buy ads or send a message to Pi.
+
+## Answer a question
+
+> Give me a quick GenUI choice: should we preview the video or the cover photo first?
+
+**Try it:** A button labelled **Send Video** sends that choice immediately. Use **Add note** if you want to explain your choice first. On a standard decision card, selecting an option only updates the draft. Review it and press **Send reply** to submit.
+
+For several decisions at once, try this instead:
+
+> Help me plan a tutorial. Ask me about audience, length and tone in a single GenUI Round.
+
+Choose an answer for each question and submit them together. A reply is not permission to publish or spend money.
+
+## Preview a video and its cover
+
+Attach a short video and a photo to **this same chat**. Then ask:
+
+> Show my uploaded video inline. Put the cover photo underneath so I can open it while we talk.
+
+**Try it:** Press play, pause on a frame, then select the image to open Pi’s file viewer beside the conversation. Pi needs the actual files, not just a video title or a link.
+
+## If something is missing
+
+- **No interactive answer?** Check that Generative UI is on. Try the gallery to separate a display problem from the model’s choice of response. For a calculator, explicitly ask for a GenUI slider with live results.
+- **No media preview?** Check that the file belongs to the current session’s uploads, that you have permission to read it, and that your browser can decode it. External URLs and arbitrary local paths do not embed.
+- **Can’t send from the gallery?** That’s intentional. Use a real chat to send answers.
+
+## Reference
+
+Once enabled, GenUI provides the agent with guidance, six authoring tools and a separate scoped approval tool. The gallery includes six native examples and 103 legacy examples. The sections below cover reply behavior, privacy, authoring and development.
 
 ## Answering in chat
 
