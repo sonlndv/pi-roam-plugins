@@ -27,3 +27,18 @@ test("media authoring returns a copyable fence and cannot break out of it", asyn
 	expect(readMedia(match[1])).toEqual(args);
 	await expect(tool.execute({ ...input, path: "https://example.invalid/a.png" })).rejects.toThrow();
 });
+
+const project = { projectRef: "01985996-6573-7382-8804-941ce960270c", kind: "image", label: "Project screenshot" };
+test("project preview references use the same fence, without exposing a path or URL", () => {
+	expect(readMedia(JSON.stringify(project))).toEqual(project);
+});
+test.each([
+	{ projectRef: "https://example.invalid/picture.png" },
+	{ projectRef: "../../other/invoice.png" },
+	{ projectRef: "" },
+	{ path: "/tmp/another.png" },
+	{ url: "https://example.invalid/picture.png" },
+	{ kind: "audio" },
+])("rejects malformed or mixed project references: %o", patch => {
+	expect(() => readMedia(JSON.stringify({ ...project, ...patch }))).toThrow();
+});

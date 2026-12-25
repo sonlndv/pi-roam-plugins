@@ -52,21 +52,21 @@ Choose an answer for each question and submit them together. A reply is not perm
 
 ## Preview a video and its cover
 
-Attach a short video and a photo to **this same chat**. Then ask:
+Use a short video and a cover photo that are already in this conversation’s working folder, or attach them to **this same chat**. Then name the exact files you want to see:
 
-> Show my uploaded video inline. Put the cover photo underneath so I can open it while we talk.
+> Show `exports/demo.mp4` inline with `exports/cover.png` beneath it. Use the originals; don’t export or upload a copy.
 
 **Try it:** Press play, pause on a frame, then select the image to open Pi’s file viewer beside the conversation. Pi needs the actual files, not just a video title or a link.
 
 ## If something is missing
 
 - **No interactive answer?** Check that Generative UI is on. Try the gallery to separate a display problem from the model’s choice of response. For a calculator, explicitly ask for a GenUI slider with live results.
-- **No media preview?** Check that the file belongs to the current session’s uploads, that you have permission to read it, and that your browser can decode it. External URLs and arbitrary local paths do not embed.
+- **No media preview?** Check that the file is in this conversation’s working folder or this session’s uploads, that you have permission to read it, and that your browser can decode it. External URLs and arbitrary local paths do not embed.
 - **Can’t send from the gallery?** That’s intentional. Use a real chat to send answers.
 
 ## Reference
 
-Once enabled, GenUI provides the agent with guidance, six authoring tools and a separate scoped approval tool. The gallery includes six native examples and 103 legacy examples. The sections below cover reply behavior, privacy, authoring and development.
+Once enabled, GenUI provides the agent with guidance, authoring and preview tools and a separate scoped approval tool. The gallery includes six native examples and 103 legacy examples. The sections below cover reply behavior, privacy, authoring and development.
 
 ## Answering in chat
 
@@ -77,9 +77,11 @@ Once enabled, GenUI provides the agent with guidance, six authoring tools and a 
 
 ## Inline images and video
 
-Call `son__genui__media` with the full path returned for a generated or uploaded file in this session’s uploads, its `kind` (`image` or `video`), and a useful `label`. Copy the returned `genui-media` fence into the finished reply where the preview belongs. An optional `caption` is displayed in chat. PNG, JPEG, WebP, GIF, AVIF, MP4, M4V and WebM are supported subject to browser decoding. A reply can show four previews.
+Call `son__genui__media` with the full path returned for a generated or uploaded file in this session’s uploads, its `kind` (`image` or `video`), and a useful `label`. Copy the returned `genui-media` fence into the finished reply where the preview belongs. An optional `caption` is displayed in chat. PNG, JPEG, WebP, GIF, AVIF, BMP, MP4, M4V, WebM, MOV and Ogg video are supported subject to browser decoding. A reply can show four previews.
 
-Images open in the standard file viewer when pressed. Videos have playback controls and do not autoplay. Previews ask for file access as the current reader; only files in this session’s uploads on its working machine can be opened inline. Markdown and other ordinary file links still open in the File pane. No external URL, generic local path, HTML or SVG embedding.
+Images open in the standard file viewer when pressed. Videos have playback controls and do not autoplay. Previews ask for file access as the current reader. Markdown and other ordinary file links still open in the File pane. No external URL, generic local path, HTML or SVG embedding.
+
+For an existing image or video the person explicitly asks to see in the conversation’s working folder, call `son__genui__project_media`. It returns a reference restricted to that conversation, working folder and machine. GenUI plays the original through Pi Files instead of copying or uploading it. Paths outside the working folder, symlinks and hidden paths are not admitted. If the browser cannot decode the file, use **Open in file viewer**.
 
 ## Approving a new action
 
@@ -167,6 +169,7 @@ npm ci --ignore-scripts
 npm run check
 npm test
 PI_ROAM_BROWSER_TESTS=1 CHROMIUM_BIN=/usr/bin/chromium npm run test:browser
+PI_ROAM_BROWSER_TESTS=1 CHROMIUM_BIN=/usr/bin/chromium node tests/project-media-browser.mjs
 PI_ROAM_BROWSER_TESTS=1 CHROMIUM_BIN=/usr/bin/chromium node tests/approval-browser.mjs
 PI_ROAM_BROWSER_TESTS=1 CHROMIUM_BIN=/usr/bin/chromium node tests/media-browser.mjs
 ```

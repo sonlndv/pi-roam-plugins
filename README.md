@@ -45,6 +45,8 @@ pi-roam plugin on son.genui
 
 ## Updates
 
+**GenUI 2.2.0** adds inline previews for existing project images and videos. Ask for a specific file in the chat’s working folder to see the original without attaching it again. [Changelog](genui/CHANGELOG.md).
+
 Review updates in **This Pi → Plugins**. Updates apply to the collection as a whole. Each plugin’s guide links to its own release notes and credits.
 
 This is my independent collection, not an official Earendil distribution.

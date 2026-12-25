@@ -1,5 +1,10 @@
 # GenUI changelog
 
+## [2.2.0] — inline project media
+
+- Preview original images and videos from the conversation’s working folder when explicitly requested. No re-upload or duplicate export.
+- Keep registered previews in their original conversation and machine. Every reader still uses Pi Files access. Video controls, file-viewer fallback and ordinary file links stay unchanged.
+
 ## [2.1.0] — first collection release
 
 - Standalone everyday decisions stay in the transcript. A standard option tap selects only; an explicit Send reply submits. Eligible harmless choices retain labeled one-tap sends, with optional notes and deferral going to a draft.
