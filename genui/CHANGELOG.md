@@ -1,6 +1,8 @@
 # GenUI changelog
 
-## [2.2.0] — inline project media
+## [0.1.0] — inline project media
+
+This is a version-label reset from 2.2.0; the plugin code is unchanged.
 
 - Preview original images and videos from the conversation’s working folder when explicitly requested. No re-upload or duplicate export.
 - Keep registered previews in their original conversation and machine. Every reader still uses Pi Files access. Video controls, file-viewer fallback and ordinary file links stay unchanged.
