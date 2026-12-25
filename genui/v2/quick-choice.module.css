@@ -1,0 +1,23 @@
+.quick,
+.actions {
+	display: flex;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+.quick {
+	flex-direction: column;
+	padding-block: var(--semantic-dimension-space-gap-small);
+	font: var(--semantic-typography-ui-primary);
+	color: var(--semantic-color-text-primary);
+	overflow-wrap: anywhere;
+}
+.quick > span {
+	font: var(--semantic-typography-ui-secondary);
+	color: var(--semantic-color-text-secondary);
+}
+.actions {
+	flex-wrap: wrap;
+}
+.actions button {
+	max-inline-size: 100%;
+	white-space: normal;
+}

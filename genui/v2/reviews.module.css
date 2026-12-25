@@ -1,0 +1,54 @@
+.review,
+.item,
+.field {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--semantic-dimension-space-gap-small);
+	overflow-wrap: anywhere;
+}
+.review {
+	font: var(--semantic-typography-ui-primary);
+	color: var(--semantic-color-text-primary);
+	gap: var(--semantic-dimension-space-gap-medium);
+}
+.item {
+	padding-block-start: var(--semantic-dimension-space-gap-medium);
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+}
+.field,
+.original {
+	font: var(--semantic-typography-ui-secondary);
+	color: var(--semantic-color-text-secondary);
+}
+.field textarea {
+	inline-size: 100%;
+	min-inline-size: 0;
+	box-sizing: border-box;
+}
+.original {
+	white-space: pre-wrap;
+}
+.warning {
+	color: var(--semantic-color-text-negative);
+}
+.review summary {
+	cursor: pointer;
+}
+.review ul {
+	margin-block: 0;
+	padding-inline-start: 1.5em;
+}
+.review a {
+	color: var(--semantic-color-text-link);
+}
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-small) var(--semantic-dimension-space-gap-large);
+}
+.comparison {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 13em), 1fr));
+	align-items: start;
+	gap: var(--semantic-dimension-space-gap-medium);
+}

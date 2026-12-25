@@ -1,0 +1,35 @@
+.replaced { display: none !important; }
+.card { min-inline-size: 0; margin-block: var(--semantic-dimension-space-gap-small); }
+.card iframe { display: block; inline-size: 100%; border: none; }
+.gallery {
+	min-block-size: 0;
+	block-size: 100%;
+	box-sizing: border-box;
+	overflow: auto;
+	padding: var(--semantic-dimension-space-gap-medium);
+	font: var(--semantic-typography-ui-primary);
+	color: var(--semantic-color-text-primary);
+}
+.review {
+	padding: var(--semantic-dimension-space-gap-medium);
+	background: var(--semantic-color-background-surface);
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-medium);
+	font: var(--semantic-typography-ui-primary);
+}
+.review pre {
+	max-block-size: 14em;
+	overflow: auto;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	font: var(--semantic-typography-code-secondary);
+}
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.picker { flex: 1; min-inline-size: 8em; }

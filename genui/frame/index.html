@@ -1,0 +1,14 @@
+<!doctype html>
+<html><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src SCRIPT_HASH; style-src STYLE_HASH; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<style id="react-native-stylesheet">
+  html,body { margin:0; font:1rem var(--ui, system-ui, sans-serif); background:transparent; color:var(--ink); }
+  #root { display:flow-root; overflow-wrap:anywhere; }
+  #notice { position:fixed; bottom:4px; right:6px; background:var(--surface); border-radius:6px; padding:6px; z-index:10; }
+  #notice:empty { display:none }
+  button { font:inherit; color:inherit; background:var(--surface); border:1px solid var(--line); border-radius:6px; cursor:pointer; padding:5px 9px; }
+  .queue { display:flex; flex-wrap:wrap; gap:6px; padding:4px 0; }
+  pre, textarea { font:0.875rem/1.5 var(--mono,monospace); white-space:pre-wrap; }
+</style></head>
+<body><div id="root"></div><div role="status" id="notice"></div><script>/* renderer */</script></body></html>

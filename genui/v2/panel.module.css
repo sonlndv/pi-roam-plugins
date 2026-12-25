@@ -1,0 +1,141 @@
+.card {
+	position: static;
+	box-sizing: border-box;
+	inline-size: 100%;
+	max-inline-size: 100%;
+	min-inline-size: 0;
+	margin: var(--semantic-dimension-space-gap-small) 0;
+	padding: var(--semantic-dimension-space-gap-medium);
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-medium);
+	font: var(--semantic-typography-ui-primary);
+	color: var(--semantic-color-text-primary);
+	background: var(--semantic-color-background-surface);
+	overflow-wrap: anywhere;
+}
+.card[open],
+.stack,
+.footer {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-medium);
+}
+.card :is(div, section, pre, label) {
+	min-inline-size: 0;
+}
+.card [hidden] {
+	display: none;
+}
+.card:modal {
+	position: fixed;
+	margin: auto;
+	inline-size: min(66rem, 96vw);
+	max-inline-size: 96vw;
+	max-block-size: 92dvh;
+	overflow: auto;
+	overscroll-behavior: contain;
+}
+.card:modal > * {
+	flex: none;
+}
+.card:modal::backdrop {
+	background: rgb(0 0 0 / 35%);
+}
+.actions,
+.head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+.head {
+	justify-content: space-between;
+}
+.card:modal .head {
+	position: sticky;
+	inset-block-start: 0;
+	z-index: 1;
+	background: inherit;
+}
+.footer {
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+	padding-block-start: var(--semantic-dimension-space-gap-medium);
+}
+.card pre,
+.context {
+	margin: 0;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.card pre {
+	max-block-size: 14em;
+	overflow: auto;
+	font: var(--semantic-typography-ui-primary);
+}
+.card small,
+.context {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+.card summary {
+	cursor: pointer;
+}
+.bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding-block: var(--semantic-dimension-space-gap-small);
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+	background: inherit;
+	font: var(--semantic-typography-ui-secondary);
+}
+/* Borrow the card gutters on phones so enlarged reply buttons can share
+   a row without shrinking their text, hit areas or the gap between them. */
+@media (max-width: 30rem) {
+	.bar {
+		margin-inline: calc(var(--semantic-dimension-space-gap-x-small) - var(--semantic-dimension-space-gap-medium));
+	}
+	.bar,
+	.bar .actions {
+		justify-content: center;
+	}
+}
+.card.inlineCard {
+	padding: var(--semantic-dimension-space-gap-small) 0;
+	border: 0;
+	background: transparent;
+}
+.inlineReceipt {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-small);
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+	padding-block-start: var(--semantic-dimension-space-gap-small);
+}
+.delivery {
+	font: var(--semantic-typography-ui-secondary);
+	color: var(--semantic-color-text-secondary);
+}
+.replyPreview {
+	display: grid;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	padding: var(--semantic-dimension-space-gap-medium);
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-medium);
+	background: var(--semantic-color-background-surface);
+}
+.replyPreview pre {
+	unicode-bidi: plaintext;
+}
+
+/* Keep focus scrolling clear of the host's Share row and jump-to-end button. */
+.card:not(:modal) :is(:focus, summary, button, label, textarea, [data-round-question]) {
+	scroll-margin-block-end: calc(var(--transcript-dock-overlap, 0px) + 48px);
+}
+.inlineCard .actions button {
+	min-block-size: 44px;
+}

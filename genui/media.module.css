@@ -1,0 +1,39 @@
+.preview {
+	display: grid;
+	gap: var(--semantic-dimension-space-gap-small);
+	justify-items: start;
+	margin: var(--semantic-dimension-space-gap-medium) 0;
+	min-inline-size: 0;
+	max-inline-size: 100%;
+}
+.preview figcaption {
+	font: var(--semantic-typography-ui-secondary);
+	color: var(--semantic-color-text-secondary);
+	overflow-wrap: anywhere;
+}
+.preview img, .preview video {
+	display: block;
+	max-inline-size: 100%;
+	max-block-size: min(70vh, 42rem);
+	object-fit: contain;
+	border-radius: var(--semantic-dimension-radius-medium);
+}
+.preview video { inline-size: min(100%, 46rem); }
+.pictureButton {
+	padding: 0;
+	border: 0;
+	background: none;
+	max-inline-size: 100%;
+	min-inline-size: 0;
+	border-radius: var(--semantic-dimension-radius-medium);
+	cursor: pointer;
+}
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+/* Let a scroll-to-preview or keyboard focus clear Pi's floating composer. */
+.preview, .preview :is(video, button) {
+	scroll-margin-block-end: calc(var(--transcript-dock-overlap, 0px) + 48px);
+}

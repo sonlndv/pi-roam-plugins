@@ -1,0 +1,15 @@
+{
+  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+  "name": "son.genui",
+  "version": "2.1.0",
+  "title": "Generative UI",
+  "description": "Inline decisions, reviews, analysis and media with private drafts and a GenUI playground.",
+  "requires": [
+    "pi.transcript",
+    "pi.harness",
+    "pi.sessions",
+    "pi.files",
+    "pi.environments"
+  ],
+  "default": "off"
+}

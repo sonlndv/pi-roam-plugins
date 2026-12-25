@@ -1,0 +1,114 @@
+.stack,
+.row {
+	display: flex;
+	min-inline-size: 0;
+	gap: var(--semantic-dimension-space-gap-small);
+	overflow-wrap: anywhere;
+}
+.stack {
+	flex-direction: column;
+}
+.row {
+	flex-wrap: wrap;
+	align-items: center;
+}
+.stack [role="status"]:empty {
+	display: none;
+}
+.hint,
+.bar small {
+	font: var(--semantic-typography-ui-secondary);
+	color: var(--semantic-color-text-secondary);
+}
+.total {
+	font-size: 1.5em;
+	font-variant-numeric: tabular-nums;
+}
+.longAmount {
+	font-size: 1.15em;
+	font-variant-numeric: tabular-nums;
+	text-wrap: balance;
+}
+.longBarAmount {
+	grid-column: 1 / -1;
+	text-wrap: balance;
+}
+.scroll {
+	overflow: auto;
+	max-block-size: 22em;
+}
+.scroll table {
+	border-collapse: collapse;
+	inline-size: 100%;
+	font-variant-numeric: tabular-nums;
+}
+.scroll :is(th, td) {
+	border-block-end: 1px solid var(--semantic-color-border-secondary);
+	min-inline-size: 5em;
+	max-inline-size: 20em;
+	padding: var(--semantic-dimension-space-gap-small);
+	text-align: start;
+	vertical-align: top;
+	white-space: pre-wrap;
+}
+.scroll th {
+	position: sticky;
+	inset-block-start: 0;
+	background: var(--semantic-color-background-surface);
+}
+.bar {
+	display: grid;
+	grid-template-columns: 30% 1fr minmax(12%, max-content);
+	align-items: center;
+	text-align: start;
+	gap: 0.5em;
+	color: inherit;
+	font: inherit;
+	background: transparent;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-medium);
+	padding: 0.25em;
+	overflow-wrap: anywhere;
+}
+.bar:enabled {
+	cursor: pointer;
+}
+.bar:enabled:hover,
+.bar[aria-pressed="true"] {
+	background: var(--semantic-color-background-fill-secondary);
+}
+.bar b {
+	text-align: end;
+	font-variant-numeric: tabular-nums;
+}
+.track {
+	block-size: 0.65em;
+	position: relative;
+	background: var(--semantic-color-background-fill-secondary);
+}
+.track span {
+	position: absolute;
+	block-size: 100%;
+	background: var(--semantic-color-background-fill-primary);
+}
+.control {
+	flex: 1 1 9em;
+	min-inline-size: 0;
+	display: grid;
+	gap: 0.25em;
+}
+.control select {
+	background: var(--semantic-color-background-surface);
+	color: inherit;
+	font: inherit;
+	min-inline-size: 0;
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-medium);
+	padding: 0.4em;
+}
+.stack details > summary {
+	cursor: pointer;
+}
+.stack details[open] > summary {
+	margin-block-end: var(--semantic-dimension-space-gap-small);
+}

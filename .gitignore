@@ -1,0 +1,9 @@
+node_modules/
+*.log
+*.tsbuildinfo
+coverage/
+.env*
+genui/dist/*
+!genui/dist/frame.ts
+!genui/dist/examples.ts
+!genui/dist/policy.ts

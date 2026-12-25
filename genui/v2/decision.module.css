@@ -1,0 +1,83 @@
+.round,
+.question,
+.comparison {
+	display: flex;
+	flex-direction: column;
+	min-inline-size: 0;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+.round {
+	gap: var(--semantic-dimension-space-gap-medium);
+	overflow-wrap: anywhere;
+	font: var(--semantic-typography-ui-primary);
+	color: var(--semantic-color-text-primary);
+}
+.question + .question {
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+	padding-block-start: var(--semantic-dimension-space-gap-medium);
+}
+.row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-small) var(--semantic-dimension-space-gap-large);
+}
+.row + .row,
+.comparison + .row {
+	margin-block-start: var(--semantic-dimension-space-gap-small);
+}
+.detail,
+.history,
+.warning,
+.recommended {
+	font: var(--semantic-typography-ui-secondary);
+	color: var(--semantic-color-text-secondary);
+}
+.detail {
+	display: block;
+	white-space: pre-wrap;
+}
+.recommended {
+	color: var(--semantic-color-text-information);
+}
+.warning {
+	color: var(--semantic-color-text-primary);
+}
+.history summary {
+	cursor: pointer;
+}
+.history ul {
+	margin-block: var(--semantic-dimension-space-gap-small) 0;
+	padding-inline-start: 1.5em;
+}
+/* Elanor centres a single line on its radio with negative margins when
+   the line exceeds the control. Reserve that space for enlarged labels. */
+.question label {
+	padding-block: max(0px, (1lh - var(--semantic-dimension-size-small)) / 2);
+}
+
+.approvalDetails {
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.approvalDetails pre {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	unicode-bidi: isolate;
+}
+
+.inlineChoices {
+	display: grid;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+.inlineChoices label {
+	box-sizing: border-box;
+	min-block-size: 44px;
+	padding: var(--semantic-dimension-space-gap-small);
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-medium);
+}
+.inlineChoices label:has(input:checked) {
+	background: var(--semantic-color-background-surface);
+	border-color: currentColor;
+}
