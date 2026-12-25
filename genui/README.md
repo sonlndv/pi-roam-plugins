@@ -1,8 +1,8 @@
-[← Son’s Pi Roam plugin library](../README.md)
-
-# GenUI for Pi Roam
+# Generative UI
 
 GenUI turns parts of Pi’s replies into controls you can use inside the conversation. Select a bar to inspect its rows, move a slider to test a budget, or answer a question with a button. You can also play a video and open its cover beside the chat.
+
+[← Son’s Pi Roam plugin library](../README.md)
 
 [Install the library](../README.md#add-the-library-to-pi-roam) · [Changelog](CHANGELOG.md) · [Credits](#credits)
 

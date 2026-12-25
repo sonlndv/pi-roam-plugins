@@ -43,8 +43,8 @@ pi-roam plugin on son.genui
 
 </details>
 
-## Updates and credits
+## Updates
 
 Review updates in **This Pi → Plugins**. Updates apply to the collection as a whole. Each plugin’s guide links to its own release notes and credits.
 
-This is my independent collection, not an official Earendil distribution. GenUI adapts [Paseo’s GenUI](https://github.com/anh-chu/paseo-plugin-genui). See the [license](LICENSE) and [GenUI notices](genui/NOTICE.md).
+This is my independent collection, not an official Earendil distribution.
