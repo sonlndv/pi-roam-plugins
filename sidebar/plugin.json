@@ -1,0 +1,9 @@
+{
+  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+  "name": "son.sidebar",
+  "version": "0.2.2",
+  "title": "Sidebar Projects",
+  "description": "Private project tags, sorting and compact project and chat menus in Coding.",
+  "requires": ["pi.coding"],
+  "default": "off"
+}

@@ -1,0 +1,33 @@
+{
+  "name": "son-sidebar",
+  "version": "0.2.2",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit && pi-roam plugin check ."
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-roam": "1.11.0"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-roam": "1.11.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "typescript": "7.1.1-rc"
+  },
+  "files": [
+    "/*.ts",
+    "/*.tsx",
+    "/*.module.css",
+    "!/*.test.ts",
+    "plugin.json",
+    "tsconfig.json",
+    "CHANGELOG.md",
+    "ELANOR-ICON-NOTICE.md"
+  ],
+  "description": "Private project tags, sorting and compact project and chat menus in Coding.",
+  "license": "Apache-2.0",
+  "keywords": [
+    "pi-roam-plugin"
+  ]
+}

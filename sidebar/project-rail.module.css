@@ -1,0 +1,338 @@
+/* The rail contribution is a lifecycle anchor, not another visible sidebar group. */
+:global([data-coding-section]):has(> .anchor:only-child) {
+  display: none;
+}
+
+.projectsHeader > h3,
+.recentHeader button,
+.recentEmpty {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--semantic-dimension-size-medium);
+  padding-inline: var(--rail-row-start) var(--rail-row-end);
+  margin: 0;
+  color: var(--semantic-color-text-secondary);
+  font: var(--semantic-typography-ui-secondary);
+}
+.recentHeader {
+  margin-block-start: var(--rail-group-gap);
+}
+.recentHeader > h3 {
+  margin: 0;
+}
+:global(
+    [data-coding-menu-sheet]:has(
+      [data-coding-action="son.sidebar.more"],
+      [data-coding-action="son.sidebar.back"]
+    )
+    ul
+    > li
+  ) {
+  border-block-end: 0;
+}
+:global(
+    [data-coding-menu-sheet]:has(
+      [data-coding-action="son.sidebar.more"],
+      [data-coding-action="son.sidebar.back"]
+    )
+    ul
+    + ul
+  ) {
+  padding-block-start: 4px;
+}
+:global([data-coding-rail] [data-coding-item][data-out-of-scope]) {
+  display: none;
+}
+.projectsHeader:has(> h3 button[aria-expanded="false"]) ~ :global([data-coding-item-of="place"]) {
+  display: none;
+}
+
+.pinHeader > h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--semantic-dimension-space-control-gap-large);
+  min-block-size: var(--group-height);
+  margin: 0;
+  padding-inline: var(--rail-row-start) var(--rail-row-end);
+  font: var(--semantic-typography-ui-primary);
+  color: var(--semantic-color-text-secondary);
+}
+/* Let the real chat heading label the continuous band when present. */
+:global([data-coding-rail]:has([data-coding-pinned-label])) .pinHeader {
+  display: none;
+}
+.pinHeader ~ .projectsHeader {
+  margin-block-start: var(--rail-group-gap);
+}
+
+.projectsHeader:has([data-projects-toggle]) {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) var(--group-slot);
+  align-items: center;
+  min-width: 0;
+  position: relative;
+}
+
+/* The entire row toggles. The second column contains separate, later sibling
+   buttons, not nested buttons. Subgrid measures the real, scaled label. */
+.projectsHeader:has([data-projects-toggle]) > h3,
+.projectsHeader [data-projects-toggle] {
+  display: grid;
+  grid-area: 1 / 1 / 2 / -1;
+  grid-template-columns: subgrid;
+  min-block-size: 0;
+  padding: 0;
+  margin: 0;
+}
+
+:global([data-coding-rail]:has([data-projects-toggle])) {
+  --group-end: var(--semantic-dimension-size-medium);
+  --group-inset: calc((var(--group-end) - var(--semantic-dimension-size-icon)) / 2);
+  --group-slot: var(--semantic-dimension-size-medium);
+  /* Elanor default-density controls grow with the chosen line height. */
+  --group-height: calc(1lh + 2 * var(--semantic-dimension-space-control-padding-block-small));
+  --group-indent: calc(2 * var(--semantic-dimension-space-gap-small));
+}
+
+:global(
+    [data-coding-rail]:has([data-projects-toggle])
+    :is([data-automation-action], [data-coding-archive-fold])
+  ) {
+  padding-inline-end: var(--group-inset);
+  min-block-size: var(--group-height);
+  font: var(--semantic-typography-ui-primary);
+}
+:global([data-coding-rail]:has([data-projects-toggle]) [data-coding-archive-fold] > :last-child) {
+  margin-inline-end: 0;
+}
+:global([data-coding-rail]:has([data-projects-toggle]) [data-coding-pinned-label]) {
+  gap: var(--semantic-dimension-space-control-gap-large);
+  font: var(--semantic-typography-ui-primary);
+  min-block-size: var(--group-height);
+}
+.recentHeader button:has(.groupName) {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) var(--group-slot);
+  padding: 0;
+}
+:is(.projectsHeader, .recentHeader) > h3 > button:has(.groupName) {
+  min-block-size: var(--group-height);
+  align-items: center;
+  color: var(--semantic-color-text-secondary);
+  font: var(--semantic-typography-ui-primary);
+  cursor: pointer;
+  border: 0;
+  border-radius: var(--semantic-dimension-radius-small);
+  background: transparent;
+  text-align: start;
+}
+:is(.projectsHeader, .recentHeader) .groupName {
+  grid-column: 1;
+  display: inline-flex;
+  align-items: center;
+  padding-inline-start: var(--rail-row-start);
+  gap: var(--semantic-dimension-space-control-gap-large);
+}
+.pinIcon,
+:is(.projectsHeader, .recentHeader) button .groupName svg {
+  order: -1;
+  rotate: none;
+  inline-size: var(--semantic-dimension-size-icon);
+  block-size: var(--semantic-dimension-size-icon);
+}
+:is(.projectsHeader, .recentHeader) button:has(.groupName) > svg {
+  grid-column: 3;
+  justify-self: center;
+  margin-inline-end: calc(var(--group-end) - var(--group-slot));
+  inline-size: var(--semantic-dimension-size-icon);
+  block-size: var(--semantic-dimension-size-icon);
+}
+:is(.projectsHeader, .recentHeader) > h3 button[aria-expanded="false"] > svg {
+  rotate: -90deg;
+}
+:is(.projectsHeader, .recentHeader) > h3 button[aria-expanded="false"]:dir(rtl) > svg {
+  rotate: 90deg;
+}
+
+@media (hover: hover) {
+  :is(.projectsHeader, .recentHeader) > h3 button:has(.groupName):hover {
+    background: var(--semantic-color-background-fill-ghost-neutral-hover);
+  }
+}
+:is(.projectsHeader, .recentHeader) > h3 button:has(.groupName):active {
+  background: var(--semantic-color-background-fill-ghost-neutral-active);
+}
+:is(.projectsHeader, .recentHeader) > h3 button:has(.groupName):focus-visible {
+  outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+  outline-offset: calc(-1 * var(--semantic-dimension-border-width-focus-halo));
+}
+
+/* Inherit the host inset before adding one step. Further nesting stays native. */
+ul:has(> .projectsHeader [data-projects-toggle]) {
+  --group-start: calc(var(--rail-row-start) + var(--group-indent));
+}
+.projectsHeader:has([data-projects-toggle]) ~ :global([data-coding-item-of]) {
+  --rail-row-start: var(--group-start);
+}
+.projectsHeader:has([data-projects-toggle]) ~ :global([data-coding-item-of="session"]) {
+  --rail-row-start: calc(var(--group-start) + var(--rail-step));
+}
+
+/* Drop only the seams between neighbouring parent rows. Keep native gaps
+   between expanded content and the following group. */
+:global(
+    [data-coding-rail]:has([data-projects-toggle])
+    [data-coding-browse]
+    > section:has([data-son-recent-collapsed])
+    ~ section:has([data-coding-archive-fold])
+  ),
+:global(
+    [data-coding-rail]:has([data-projects-toggle])
+    [data-coding-browse]
+    > section:has([data-projects-toggle])
+  ) {
+  margin-block-start: calc(-1 * var(--semantic-dimension-space-gap-small));
+}
+.projectsHeader:has([data-projects-toggle][aria-expanded="false"]) ~ .recentHeader {
+  margin-block-start: 0;
+}
+@media (width < 48rem), (pointer: coarse) {
+  :global([data-coding-rail]:has([data-projects-toggle])) {
+    --group-end: var(--semantic-dimension-size-x-large);
+    --group-slot: var(--rail-touch-height, 44px);
+    --group-height: var(--group-slot);
+  }
+}
+:global([data-pin-notice]) {
+  grid-column: 2;
+  grid-row: 1;
+  pointer-events: none;
+  z-index: 1;
+  font: var(--semantic-typography-ui-tertiary);
+  color: var(--semantic-color-text-secondary);
+  margin-inline: 8px 36px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:global([data-pin-notice] span),
+:global([data-filtering="yes"] ~ [data-pin-notice]) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (width < 48rem) {
+  :global([data-pin-notice]) {
+    margin-inline-end: 48px;
+  }
+}
+
+.recentHeader button {
+  justify-content: space-between;
+  text-align: start;
+  inline-size: 100%;
+  border: 0;
+  border-radius: var(--semantic-dimension-radius-small);
+  background: transparent;
+  cursor: pointer;
+}
+.recentHeader button:hover {
+  background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+.recentHeader button:focus-visible {
+  outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+  outline-offset: calc(-1 * var(--semantic-dimension-border-width-focus-halo));
+}
+.recentEmpty {
+  font: var(--semantic-typography-ui-tertiary);
+}
+@media (width < 48rem) {
+  .projectsHeader > h3,
+  .recentEmpty {
+    min-block-size: var(--semantic-dimension-size-large);
+  }
+  .recentHeader button {
+    min-block-size: var(--rail-touch-height, 44px);
+  }
+}
+:global(ul[data-son-recent-collapsed] > [data-coding-item-of="session"]) {
+  display: none;
+}
+
+.orderRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: var(--semantic-dimension-space-gap-small, 8px);
+}
+.orderRow > :first-child {
+  overflow-wrap: anywhere;
+}
+@media (pointer: coarse) {
+  .orderRow > button {
+    min-block-size: var(--semantic-dimension-size-x-large, 48px);
+    min-inline-size: var(--semantic-dimension-size-x-large, 48px);
+  }
+}
+
+:global([data-son-project-grip-owner] > :first-child > button[data-coding-fold]) {
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+:global(button[data-son-grabbed]) {
+  cursor: grabbing;
+}
+
+:global([data-son-project-drop="before"])::before,
+:global([data-son-project-drop="after"])::after,
+:global([data-son-pointer-drop="before"])::before,
+:global([data-son-pointer-drop="after"])::after {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  inset-inline: var(--rail-row-start, 12px) var(--rail-row-end, 8px);
+  block-size: 2px;
+  border-radius: 1px;
+  background: var(--semantic-color-icon-secondary);
+}
+:global([data-son-project-drop="before"])::before,
+:global([data-son-pointer-drop="before"])::before {
+  inset-block-start: 0;
+}
+:global([data-son-project-drop="after"])::after,
+:global([data-son-pointer-drop="after"])::after {
+  inset-block-end: 0;
+}
+
+/* Keep the compact Inbox shortcut, but don't duplicate the expanded rail action. */
+:global(
+    :is([data-coding-sidebar]:not([data-collapsed]), [data-coding-drawer-kept]):has([data-son-inbox-action])
+    [data-coding-rail-foot]
+    [data-coding-inbox-entry]
+  ) {
+  display: none;
+}
+
+/* Nothing native is hidden unless both local navigation actions mounted. */
+:global([data-sidebar-chat-menu] [data-coding-action][data-sidebar-folded]),
+:global(
+    :is([data-coding-menu], [data-coding-context-menu], [data-coding-menu-sheet]):not(
+      [data-project-popup]
+    ):not([data-sidebar-chat-menu])
+    :is([data-coding-action="son.sidebar.more"], [data-coding-action="son.sidebar.back"])
+  ) {
+  display: none;
+}
+:global([data-coding-rail] span:has(> [data-sidebar-project]) + button[data-coding-more]),
+:global([data-sidebar-chat-menu] li:has(> [data-sidebar-folded])),
+:global([data-sidebar-chat-menu] ul:not(:has([data-coding-action]:not([data-sidebar-folded])))),
+:global(
+    [data-sidebar-chat-menu]
+    [role="separator"]:not(:has(~ [data-coding-action]:not([data-sidebar-folded])))
+  ) {
+  display: none;
+}
