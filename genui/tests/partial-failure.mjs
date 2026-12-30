@@ -65,8 +65,8 @@ export async function partialFailure({ t, pi, client, context, wait, fence, type
 	await b.evaluate(`${button("Review reply")}?.click()`);
 	const expected = "Attendance\nQ1: Pass\n  Note: Check May";
 	await wait(`(${panel}.querySelector('textarea[aria-label="Reply to Pi"]')?.value ?? ${panel}.querySelector('[aria-label="Reply preview"]')?.innerText) === ${JSON.stringify(expected)}`);
-	await wait(`!${button("Submit")}.disabled`);
-	await b.evaluate(`${button("Submit")}.click()`);
+	await wait(`!${button("Send reply")}.disabled`);
+	await b.evaluate(`${button("Send reply")}.click()`);
 	panel = `document.querySelector('dialog[aria-label="Chart only"]')`;
 	await wait(`${panel}?.querySelector('canvas')`);
 	const choose = (id, label) => b.evaluate(
@@ -96,7 +96,7 @@ export async function partialFailure({ t, pi, client, context, wait, fence, type
 	await b.evaluate(`${panel}.querySelector('canvas').dispatchEvent(new Event('contextlost'))`);
 	await wait(`${panel}.innerText.includes('Chart unavailable')`);
 	await b.evaluate(`${button("Review reply")}?.click()`);
-	assert.equal(await b.evaluate(`${button("Submit")}.disabled`), true, "Missing evidence must block an untouched Pass");
+	assert.equal(await b.evaluate(`${button("Send reply")}.disabled`), true, "Missing evidence must block an untouched Pass");
 	const preview = `(${panel}.querySelector('textarea[aria-label="Reply to Pi"]')?.value ?? ${panel}.querySelector('[aria-label="Reply preview"]')?.innerText)`;
 	await wait(`${preview} === 'Chart only\\nQ2: Pay per lesson\\nQ3: Friday'`);
 	assert.equal(await b.evaluate(`${panel}.innerText.match(/Evidence unavailable/g)?.length`), 2);
@@ -114,14 +114,14 @@ export async function partialFailure({ t, pi, client, context, wait, fence, type
 		assert.doesNotMatch(await b.evaluate(`${panel}.innerText`), /private-renderer-detail/);
 		await b.evaluate(`${button("Review reply")}?.click()`);
 		await wait(`${preview} === 'Chart only\\nQ2: Pay per lesson\\nQ3: Friday'`);
-		assert.equal(await b.evaluate(`${button("Submit")}.disabled`), true);
+		assert.equal(await b.evaluate(`${button("Send reply")}.disabled`), true);
 	} finally {
 		await b.call("Page.removeScriptToEvaluateOnNewDocument", { identifier });
 	}
 	await choose("Q1", "Decide later");
 	const resolved = "Chart only\nQ1: Decide later (unresolved)\nQ2: Pay per lesson\nQ3: Friday";
-	await wait(`${preview} === ${JSON.stringify(resolved)} && !${button("Submit")}.disabled`);
-	await b.evaluate(`${button("Submit")}.click()`);
+	await wait(`${preview} === ${JSON.stringify(resolved)} && !${button("Send reply")}.disabled`);
+	await b.evaluate(`${button("Send reply")}.click()`);
 	await wait(`document.body.innerText.includes('Reviewed attendance.')`);
 	const { items } = await client.root(async (ctx) => withTicks(await ctx.get(AgentConversation, addr), "read")
 		.entries({ limit: 10, order: "descending" }, ctx), context);

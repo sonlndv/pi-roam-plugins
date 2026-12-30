@@ -11,11 +11,11 @@ test("resuming a deferred Round jumps past the deferral without accepting sensit
 	const html = renderToStaticMarkup(createElement(Panel, {
 		spec: report, round: { fields, revision: 0 }, library: {},
 	}));
-	expect(html).toContain("3 answered");
+	expect(html).toContain("3 selected");
 	expect(html).toContain("1 deferred");
 	expect(html).toContain("1 unanswered · Go to question Q5");
 	expect(html).toContain("1 note");
-	expect(html).toMatch(/<button[^>]*disabled[^>]*>Submit<\/button>/);
+	expect(html).toMatch(/<button[^>]*disabled[^>]*>Send reply<\/button>/);
 });
 
 test("a completed Round with sensitive answers can submit directly without entering the editor", () => {
@@ -24,13 +24,13 @@ test("a completed Round with sensitive answers can submit directly without enter
 		spec: report, round: { fields, revision: 0 }, library: {}, ...props,
 	}));
 	const html = render();
-	expect(html).toMatch(/<button(?![^>]*disabled)[^>]*>Submit<\/button>/);
+	expect(html).toMatch(/<button(?![^>]*disabled)[^>]*>Send reply<\/button>/);
 	expect(html).not.toContain('textarea aria-label="Reply to Pi"');
 	expect(html).toContain('aria-label="Reply preview"');
 	expect(html).toContain("Q5: No (discussion only, not authorization)");
 	for (const props of [{ status: "Saving…" }, { unavailable: "No access" }, { round: {
 		fields, revision: 0, edit: { text: "Old wording", base: "Earlier answers" },
 	} }]) {
-		expect(render(props)).toMatch(/<button[^>]*disabled[^>]*>Submit<\/button>/);
+		expect(render(props)).toMatch(/<button[^>]*disabled[^>]*>Send reply<\/button>/);
 	}
 });

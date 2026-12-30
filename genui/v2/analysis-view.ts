@@ -48,11 +48,13 @@ export function readView(data: Analysis, fields: Fields): View {
 
 export function editView(data: Analysis, fields: Fields, next: View): Fields {
 	const text = JSON.stringify(next);
-	compatible(data, decode(text));
+	const normalized = compatible(data, decode(text));
 	// A source change can invalidate the previous column references. Keep that
 	// configuration for Undo without applying it against the new schema.
-	const prior = fields["analysis:view"] ? decode(fields["analysis:view"]) : initialView(data);
-	return { "analysis:view": text, "analysis:undo": JSON.stringify(prior) };
+	const prior = decode(fields["analysis:view"] || JSON.stringify(initialView(data)));
+	const undo = JSON.stringify(prior);
+	if (JSON.stringify(normalized) === undo) return {};
+	return { "analysis:view": text, "analysis:undo": undo };
 }
 
 export function undoView(fields: Fields): Fields {

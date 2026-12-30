@@ -23,10 +23,10 @@ const card = `document.querySelector('dialog[aria-label="Quarterly report"]')`;
 const bar = `${card}.querySelector('[aria-label="Round summary"]')`;
 const note = `${card}.querySelector('textarea[aria-label="Note for Q1"]')`;
 
-async function start({ t, pi, client }, viewport) {
+async function start({ t, pi, client }, viewport, spec = report) {
 	const by = t.as;
 	const provider = await testModelProvider(t.server, {
-		workspace: pi, by, name: `Report ${viewport.width}`, script: [await authored(report), "Report received."],
+		workspace: pi, by, name: `Report ${viewport.width}`, script: [await authored(spec), "Report received."],
 	}, context);
 	const { workspace: session } = await t.server.host.root(
 		async (ctx) => makeWorkspace(await ctx.get(Things, {}), SessionWorkspace, {
@@ -70,8 +70,9 @@ async function compactSummary(b, ...labels) {
 	const { height, viewport } = await b.evaluate(`({ height: ${bar}.offsetHeight, viewport: innerHeight })`);
 	assert.ok(height <= viewport / 5, `Round summary takes ${height}px of ${viewport}px at enlarged text`);
 	assert.equal(await b.evaluate(`getComputedStyle(${bar}).fontSize`), "24px");
-	for (const label of [...labels, "Submit"]) {
+	for (const label of [...labels, "Send reply"]) {
 		assert.equal(await b.evaluate(`getComputedStyle(${button(label)}).fontSize`), "28px");
+		assert.ok(await b.evaluate(`${button(label)}.offsetHeight >= 44`), `${label} has a 44px touch target`);
 		assert.ok(await b.evaluate(visible(button(label))), `${label} clear of the dock`);
 	}
 }
@@ -86,8 +87,8 @@ async function fit(b) {
 				&& el.scrollHeight > el.clientHeight+1))).map(el => el.innerText.slice(0,30))`), []);
 }
 
-async function activate(b, wait, target, touch) {
-	await b.evaluate(`(${target}).scrollIntoView({block:'center'})`);
+async function activate(b, wait, target, touch, scroll = true) {
+	if (scroll) await b.evaluate(`(${target}).scrollIntoView({block:'center'})`);
 	if (!touch) await b.evaluate(`(${target}).focus()`);
 	await wait(visible(target), b);
 	if (touch) {
@@ -135,7 +136,7 @@ async function edit({ t, wait }, from, path) {
 		await use(radio);
 		await wait(`${radio}.getAttribute('aria-checked') === 'true' && ${synced}`);
 	}
-	await wait(`${bar}.innerText.includes('5 answered')`);
+	await wait(`${bar}.innerText.includes('5 selected')`);
 	const toggle = `${card}.querySelector('summary')`;
 	const table = `${card}.querySelector('table[aria-label="Formats"]')`;
 	await use(toggle);
@@ -159,31 +160,112 @@ async function resume({ t, wait }, to, path, expected, direct) {
 		await b.open(`${t.origin}/_pi-roam/signed-in`);
 		await b.evaluate(`localStorage.setItem(${JSON.stringify(SIGN_IN_STORAGE)}, ${JSON.stringify(issued.token)})`);
 		await b.open(t.origin + path);
-		await wait(`${card} && ${note}?.value === 'Kiểm tra quý' && ${bar}.innerText.includes('5 answered')`, b);
+		await wait(`${card} && ${note}?.value === 'Kiểm tra quý' && ${bar}.innerText.includes('5 selected')`, b);
 		await b.type(composer, "Independent draft");
 		await appearance(b, false);
 		const inline = `${card}.querySelector('pre[aria-label="Reply preview"]')`;
-		await wait(`!${preview} && ${inline}?.checkVisibility() && !${button("Submit")}.disabled`, b);
+		await wait(`!${preview} && ${inline}?.checkVisibility() && !${button("Send reply")}.disabled`, b);
 		assert.equal(await b.evaluate(`${inline}.textContent`), expected);
 		if (!direct) {
 			await activate(b, wait, button("Review reply"), to.phone);
 			await wait(`${preview} && document.activeElement === ${preview} && ${visible(preview)}`, b);
 			assert.equal(await b.evaluate(`${preview}.value`), expected);
 			if (to.phone) {
+				// Zoom after the initial reveal has settled; focus alone doesn't
+				// mean the editor is still above the composer and floating controls.
+				const initialSize = await b.evaluate("document.documentElement.style.fontSize");
+				await b.evaluate(`${preview}.setSelectionRange(2, 9)`);
+				await b.size({ ...phone, height: 720 });
+				for (const size of ["32px", initialSize]) {
+					await b.evaluate(`document.documentElement.style.fontSize = ${JSON.stringify(size)}`);
+					// Let Pi finish its delayed transcript pin before probing.
+					await new Promise((resolve) => setTimeout(resolve, 350));
+					await wait(visible(preview), b);
+					assert.deepEqual(await b.evaluate(`[document.activeElement === ${preview}, ${preview}.selectionStart, ${preview}.selectionEnd]`), [true, 2, 9]);
+					assert.equal(await b.evaluate(`${preview}.value`), expected);
+				}
+				// Tab back with the control inside the transcript but under its floating buttons.
+				const tab = async (modifiers) => {
+					for (const type of ["keyDown", "keyUp"]) {
+						await b.call("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, modifiers });
+					}
+				};
+				await tab(8);
+				await b.evaluate(`(() => {
+					const el = ${preview}, pane = el.closest('[data-transcript-scroller]');
+					pane.scrollTop += el.getBoundingClientRect().bottom - pane.getBoundingClientRect().bottom + 8;
+				})()`);
+				await tab(0);
+				await wait(`document.activeElement === ${preview} && ${visible(preview)}`, b);
+				// Window focus can return without the reader leaving the field.
+				// Keep the reading position they chose while it was focused.
+				const away = await b.evaluate(`(() => {
+					const el = ${preview}, pane = el.closest('[data-transcript-scroller]');
+					pane.dispatchEvent(new WheelEvent("wheel", { deltaY: -400 }));
+					pane.scrollTop -= 400;
+					el.dispatchEvent(new FocusEvent("blur"));
+					el.dispatchEvent(new FocusEvent("focus"));
+					return pane.scrollTop;
+				})()`);
+				await new Promise((resolve) => setTimeout(resolve, 350));
+				assert.equal(await b.evaluate(`${preview}.closest('[data-transcript-scroller]').scrollTop`), away);
+				await b.size(phone);
 				await b.evaluate(`${bar}.scrollIntoView({block:'center'})`);
 				await wait(visible(button("Close review")), b);
 				await compactSummary(b, "Close review");
 			}
 		}
 		await fit(b);
-		await wait(`!${button("Submit")}.disabled`, b);
-		await activate(b, wait, button("Submit"), to.phone);
+		await wait(`!${button("Send reply")}.disabled`, b);
+		await activate(b, wait, button("Send reply"), to.phone);
 		await wait(`document.body.innerText.includes('Report received.') && ${card}?.innerText.includes('Submitted to Pi')`, b);
 		assert.equal(await b.text(composer), "Independent draft");
 		assert.deepEqual(b.errors, []);
 	} finally {
 		await b.close();
 	}
+}
+
+async function plainReply(args) {
+	const { t, wait } = args;
+	const b = t.browser;
+	const small = { ...phone, height: 720 };
+	const { path } = await start(args, small, {
+		kind: "plan", title: "Next steps", steps: [{ id: "1", title: "Review results" }],
+	});
+	await b.size(small);
+	await t.open(path);
+	const panel = `document.querySelector('dialog[aria-label="Next steps"]')`;
+	await wait(panel);
+	await b.type(composer, "Independent draft");
+	await activate(b, wait, `${panel}.querySelector('[data-review-toggle]')`, true);
+	const field = `${panel}.querySelector('textarea[aria-label="Reply to Pi"]')`;
+	await wait(field);
+	assert.ok(await b.evaluate(`document.activeElement===${field}`), "Edit reply focuses the field on touch");
+	await b.call("Input.insertText", { text: "Review notes. ".repeat(100) });
+	const draft = await b.evaluate(`${field}.value`);
+	assert.match(draft, /Review notes/);
+	await b.evaluate("document.documentElement.style.fontSize = '32px'");
+	// Check after Pi's delayed transcript pin and jump button settle.
+	await new Promise((resolve) => setTimeout(resolve, 350));
+	await wait(`document.activeElement === ${field} && ${visible(field)}`);
+	assert.equal(await b.evaluate(`${field}.value`), draft);
+	const toggle = `${panel}.querySelector('[data-review-toggle]')`;
+	// At 200% the floating jump control covers the top of this short pane.
+	await b.evaluate(`(() => {
+		const target=${toggle}, pane=target.closest('[data-transcript-scroller]');
+		pane.scrollTop += target.getBoundingClientRect().bottom - pane.getBoundingClientRect().bottom + 4;
+	})()`);
+	await activate(b, wait, toggle, true, false);
+	await new Promise(resolve => setTimeout(resolve, 350));
+	await wait(`!${field} && document.activeElement===${toggle} && ${visible(toggle)}`);
+	await b.enter();
+	await wait(`${field}?.value===${JSON.stringify(draft)} && document.activeElement===${field}`);
+	assert.equal(await b.text(composer), "Independent draft");
+	await wait(`!${panel}.hasAttribute('data-draft-unsynced')`);
+	await b.reload();
+	await wait(`${panel}?.querySelector('[aria-label="Reply preview"]')?.textContent===${JSON.stringify(draft.trim())}`);
+	assert.ok(await b.evaluate(`!${field} && !${panel}.contains(document.activeElement)`));
 }
 
 export async function deviceWorkflow(args) {
@@ -211,4 +293,6 @@ export async function deviceWorkflow(args) {
 		assert.deepEqual(await replies(), ["Review the report.", expected]);
 		console.log(`Verified ${from.width} → ${to.width} emulated Round, private sync, composer and single delivery (${direct ? "direct Submit" : "with editor"}).`);
 	}
+	await plainReply(args);
+	console.log("Verified plain reply visibility and independent draft after phone text zoom.");
 }

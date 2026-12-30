@@ -54,12 +54,12 @@ test("native decision presents kept answers, editing, delivery and a locked summ
 	}
 	const ready = render({});
 	expect(ready).toMatch(/<input[^>]*checked=""[^>]*value="Yes"/);
-	expect(ready).toContain("1 answered");
+	expect(ready).toContain("1 selected");
 	expect(ready).toContain("Review reply");
 	expect(ready).not.toContain("Q1: Yes");
 	const deferred = render({ fields: { "choice:Q1": "Decide later" } });
 	expect(deferred).toContain("1 deferred");
-	expect(deferred).toContain("0 unanswered");
+	expect(deferred).not.toContain("unanswered");
 	expect(deferred).not.toContain("0 unresolved");
 	const summary = render({ sent: { id: "1", text: "Report\nQ1: Yes" } });
 	expect(summary).toContain("Revise");

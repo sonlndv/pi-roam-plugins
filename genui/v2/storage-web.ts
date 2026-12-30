@@ -129,6 +129,7 @@ export function usePrivateState(key: string) {
 	}
 	return {
 		value: pending?.value ?? current.value,
+		newer: pending && current.revision > pending.revision ? current.value : undefined,
 		ready: true,
 		save,
 		flush,

@@ -1,8 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { EvidenceScope } from "./evidence-charts.tsx";
-import { questionDraft } from "./decision.ts";
 import { QuickChoice } from "./quick-choice.tsx";
-import { quickQuestion } from "./quick.ts";
+import { inlineDecision, quickQuestion } from "./quick.ts";
 import { Panel } from "./panel.tsx";
 import { readRound } from "./round.ts";
 import { parseSpec } from "./spec.ts";
@@ -11,6 +10,7 @@ import type { Fields } from "./types.ts";
 // No Pi hooks or conversation reference. All changes disappear on Restart.
 export function Playground({ source }: { source: string }) {
 	const [round, save] = useState(() => readRound(null));
+	const focusDraft = useRef(false);
 	const [library, update] = useState<Fields>({});
 	const parsed = useMemo(() => {
 		try {
@@ -19,18 +19,20 @@ export function Playground({ source }: { source: string }) {
 			return error instanceof Error ? error.message : "Invalid JSON";
 		}
 	}, [source]);
-	if (typeof parsed === "string") return <div role="alert">{parsed}</div>;
-	const unavailable = "Preview only. Nothing is saved or sent.";
+	const unavailable = "Preview only. Nothing is saved or sent. Restart resets the preview.";
+	if (typeof parsed === "string") return <><div role="alert">{parsed}</div><small>{unavailable}</small></>;
 	const quick = quickQuestion(parsed, round, true);
 	if (quick) {
-		const { noteKey } = questionDraft(quick.question, round.fields);
 		return (
 			<QuickChoice
 				{...quick}
 				busy={false}
 				status={unavailable}
 				send={() => {}}
-				addNote={() => save({ ...round, fields: { [noteKey]: "" } })}
+				startDraft={(fields) => {
+					focusDraft.current = true;
+					save({ ...round, fields });
+				}}
 			/>
 		);
 	}
@@ -39,6 +41,8 @@ export function Playground({ source }: { source: string }) {
 			{(spec) => (
 				<Panel
 					spec={spec}
+					inline={!!inlineDecision(spec, true)}
+					focusDraft={focusDraft}
 					round={round}
 					save={save}
 					library={library}

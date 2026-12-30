@@ -159,7 +159,7 @@ export async function quickChoice({ t, pi, client, wait, fence, typeNote, scoped
 	const mixed = `document.querySelector('dialog[aria-label="Combined reply"]')`;
 	await wait(`${mixed}?.querySelector('section[aria-label="Mixed choice"]')`);
 	const article = `${mixed}.closest('[data-transcript-answer="final"]')`;
-	assert.equal(await b.evaluate(`[...${article}.querySelectorAll('button')].filter(e=>e.innerText==='Submit').length`), 1);
+	assert.equal(await b.evaluate(`[...${article}.querySelectorAll('button')].filter(e=>e.innerText==='Send reply').length`), 1);
 	assert.equal(await b.evaluate(`!!${quick}`), false);
 	assert.deepEqual(await replies(), [
 		...beforeNote,
@@ -177,7 +177,7 @@ export async function quickChoice({ t, pi, client, wait, fence, typeNote, scoped
 	await wait(`${mixed}?.querySelector('section[aria-label="Mixed plan"]')`);
 	await scoped("Combined reply", "Review reply");
 	assert.equal(await b.evaluate(`${preview}.value`), expected);
-	await scoped("Combined reply", "Submit");
+	await scoped("Combined reply", "Send reply");
 	await wait(`document.body.innerText.includes('Received both sections.')`);
 	assert.deepEqual(await replies(), [...beforeMixed, expected]);
 	console.log("Verified one reopened plan + decision submission.");

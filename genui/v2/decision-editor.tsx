@@ -122,7 +122,9 @@ export function DecisionEditor({ spec, fields, change, flush, inline }: EditorPr
 					</div>
 				);
 			})}
-			<OptionalNote value={fields[roundNoteKey]} save={(value) => change({ [roundNoteKey]: value }, "typing")} flush={flush} />
+			{(!inline || fields[roundNoteKey] !== undefined) && (
+				<OptionalNote value={fields[roundNoteKey]} save={(value) => change({ [roundNoteKey]: value }, "typing")} flush={flush} />
+			)}
 		</div>
 	);
 }

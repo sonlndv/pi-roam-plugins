@@ -1,0 +1,7 @@
+/* Request forms live outside the card, including in a narrow Inbox pane. */
+.actions > button {
+	max-inline-size: 100%;
+	block-size: auto;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}

@@ -32,6 +32,7 @@ export async function checkAppearance(browser) {
 			[key, value],
 		);
 	await setChoice("palette", "obsidian");
+	await page.getByText("Edit source (ui)", { exact: true }).click();
 	await page.getByLabel("Playground").fill(`$choice = "Yes"
 $notes = ""
 Card("Ready for implementation", [Radio($choice, ["Yes", "No"], label: "Proceed?"), TextArea($notes, label: "Instructions"), Button("Check reply", Send($choice + ": " + $notes))])`);

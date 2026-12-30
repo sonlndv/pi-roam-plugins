@@ -6,10 +6,15 @@ import { resolve } from 'node:path';
 import { serviceCalls } from './frame/services.js';
 
 const upstream = 'node_modules/paseo-plugin-genui';
+// Recheck the render registry, slider bindings and plot layout on upgrade.
+if (JSON.parse(await readFile(`${upstream}/package.json`, 'utf8')).version !== '0.4.1') {
+  throw new Error('Review frame/renderer.jsx and frame/slider.jsx against Paseo before upgrading.');
+}
 const upstreamLiveUi = await realpath(resolve(upstream, 'client/live-ui.tsx'));
 await mkdir('dist', { recursive: true });
 const tokens = await readFile('node_modules/@earendil-works/design-tokens/dist/pi/tokens.css', 'utf8');
-const fontLicenses = await Promise.all(['serif', 'serif-extended', 'sans', 'mono'].map(name =>
+const responsive = await readFile('frame/responsive.css', 'utf8') + await readFile('frame/slider.css', 'utf8');
+const fontLicenses = await Promise.all(['serif', 'serif-extended', 'sans', 'arabic', 'mono'].map(name =>
   readFile(`node_modules/@earendil-works/elanor-fonts/licenses/niphra-${name}.txt`, 'utf8')));
 fontLicenses.push(await readFile('frame/geist/OFL.txt', 'utf8'));
 async function documentFor(entry) {
@@ -35,6 +40,7 @@ async function documentFor(entry) {
   const script = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
   const template = (await readFile('frame/index.html', 'utf8'))
     .replace('<style id="react-native-stylesheet">', tag => tag + (entry === 'frame/widget.jsx' ? tokens : ''))
+    .replace('</style>', () => responsive + '</style>')
     .replace('</body>', () => `<!--${fontLicenses.join('\n').replaceAll('-->', '-- >')}--></body>`);
   const hash = text => "'sha256-" + createHash('sha256').update(text).digest('base64') + "'";
   const scriptHash = hash(script);
@@ -54,7 +60,17 @@ for (const file of (await readdir(`${upstream}/gallery`)).sort()) {
   if (!file.endsWith('.ui')) continue;
   const source = (await readFile(`${upstream}/gallery/${file}`, 'utf8')).trim();
   if (serviceExample.test(source)) continue;
-  examples[file.slice(0,-3)] = source;
+  // Acceptance and Provenance display summaries, not the images referenced by
+  // their evidence. Compose a separate, explicitly illustrative comparison.
+  const name = file.slice(0, -3);
+  examples[name] = source;
+  if (name === 'Acceptance-evidence') examples[name] += `
+Compare([
+  {src: "data/acceptance/shots/gate-light.png", label: "Illustration: desktop"},
+  {src: "data/acceptance/shots/gate-phone-dark.png", label: "Illustration: phone"}
+])`;
+  if (name === 'Provenance-deploy') examples[name] += `
+Compare([{src: "data/provenance/live-home.jpg", label: "Illustration: home page"}])`;
 }
 await writeFile('dist/examples.ts', `export const examples: Record<string,string> = ${JSON.stringify(examples,null,2)};\n`);
 console.log(`GenUI: ${Object.keys(examples).length} offline examples, ${Math.ceil(html.length/1024)} KiB frame`);

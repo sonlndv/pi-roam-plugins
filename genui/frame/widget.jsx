@@ -15,14 +15,17 @@ function Gallery() {
   useEffect(() => watchTheme(() => setTheme(palette(readTheme(document.body)))), []);
   const [name, choose] = useState('Choice');
   const [draft, edit] = useState(examples.Choice);
-  const [card, show] = useState({ source: draft, id: 1 });
+  const [card, show] = useState({ source: draft, sample: name, id: 1 });
   const [result, setResult] = useState('');
   previewLocally((kind, text) => setResult((kind === 'draft' ? 'Reply preview · not sent\n' : '') + text));
-  function run(source) {
+  function run(source, sample) {
     clearQueue('local');
     clearStorage();
     setResult('');
-    show({ source, id: card.id + 1 });
+    show({ source, sample, id: card.id + 1 });
+  }
+  function runDraft() {
+    run(draft, draft === card.source ? card.sample : null);
   }
   return <main style={{ maxWidth:740, margin:'0 auto', padding:16 }}>
     <h1 style={{ fontSize:20, margin:'0 0 6px' }}>GenUI gallery</h1>
@@ -30,19 +33,19 @@ function Gallery() {
     <div style={{ display:'flex', alignItems:'center', gap:8, flexWrap:'wrap', marginBottom:12 }}>
       <select style={field} aria-label="Example" value={name} onChange={event => {
         const next = event.target.value;
-        choose(next); edit(examples[next]); run(examples[next]);
+        choose(next); edit(examples[next]); run(examples[next], next);
       }}>
         <optgroup label="Start here">{names.map(key => <option key={key}>{key}</option>)}</optgroup>
         <optgroup label="More examples">{Object.keys(examples).filter(key => !names.includes(key)).map(key => <option key={key}>{key}</option>)}</optgroup>
       </select>
-      <button onClick={() => run(draft)}>{draft === card.source ? 'Restart' : 'Run'}</button>
+      <button onClick={runDraft}>{draft === card.source ? 'Restart' : 'Run'}</button>
       <span>{Object.keys(examples).length} examples</span>
     </div>
-    <Card key={card.id} source={card.source} theme={theme} />
+    <Card key={card.id} source={card.source} sample={card.sample} theme={theme} />
     {result && <pre style={field}>{result}</pre>}
     <details style={{ marginTop:14 }}><summary style={{ cursor:'pointer' }}>Edit in playground</summary>
       <textarea rows={11} style={{ ...field, boxSizing:'border-box', width:'100%', marginBlock:10 }} aria-label="GenUI source" spellCheck={false} value={draft} onChange={e => edit(e.target.value)} />
-      <button onClick={() => run(draft)}>Run changes</button>
+      <button onClick={runDraft}>Run changes</button>
     </details>
   </main>;
 }

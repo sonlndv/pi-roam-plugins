@@ -1,3 +1,4 @@
+import { observeHeading } from "./heading.ts";
 import styles from "./matrix.module.css";
 import type { Matrix } from "./types.ts";
 
@@ -15,7 +16,7 @@ export function MatrixEvidence({ matrix }: { matrix: Matrix }) {
 			{caveat && <div><strong>Caveat:</strong> {caveat}</div>}
 			<details>
 				<summary>Full comparison · {rows.length} {rows.length === 1 ? "criterion" : "criteria"}</summary>
-				<div className={styles.scroll} role="region" aria-label={`Full comparison: ${title}`} tabIndex={0}>
+				<div ref={observeHeading} data-pin-heading="" className={styles.scroll} role="region" aria-label={`Full comparison: ${title}`} tabIndex={0}>
 					<table aria-label={title}>
 						<thead>
 							<tr>
@@ -27,7 +28,12 @@ export function MatrixEvidence({ matrix }: { matrix: Matrix }) {
 							{rows.map(({ criterion, values }) => (
 								<tr key={criterion}>
 									<th scope="row">{criterion}</th>
-									{columns.map((column, i) => <td key={column}>{values[i] ?? "Unknown"}</td>)}
+									{columns.map((column, i) => (
+										<td key={column}>
+											<span className={styles.cellContext} aria-hidden="true">{column}<br />{criterion}</span>
+											{values[i] ?? "Unknown"}
+										</td>
+									))}
 								</tr>
 							))}
 						</tbody>

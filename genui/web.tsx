@@ -1,5 +1,5 @@
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
-import { CodeIcon, Components, componentOf, plugin, requestForm, usePopup } from "@earendil-works/pi-roam/v1/web";
+import { CodeIcon, Components, componentOf, ImageIcon, plugin, requestForm, usePopup } from "@earendil-works/pi-roam/v1/web";
 import {
 	AnswerFoot,
 	type AnswerFootProps,
@@ -12,6 +12,7 @@ import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "reac
 import { createPortal } from "react-dom";
 import { maxMediaPerAnswer } from "./media.ts";
 import { MediaView } from "./media-view.tsx";
+import { MediaAccess } from "./media-access.tsx";
 import { Card } from "./card.tsx";
 import { legacyOwner, type Collect } from "./v2/legacy.ts";
 import { ActionApproval } from "./v2/approval.ts";
@@ -24,7 +25,8 @@ import { genui } from "./plugin.ts";
 import styles from "./genui.module.css";
 
 const gallery = plugin("son.genui").sidePart<undefined>("gallery");
-const messages = genui.messages({ en: { gallery: "GenUI gallery" } });
+const mediaAccess = plugin("son.genui").sidePart<undefined>("media-access");
+const messages = genui.messages({ en: { gallery: "GenUI gallery", mediaAccess: "Media access" } });
 
 type Slot = {
 	snippet: HTMLElement;
@@ -170,6 +172,12 @@ export default defineFacet((_host, self) => {
 	self.contribute(Components, [componentOf(AnswerFoot, Foot, { replaces: true })]);
 	composerPart(self, { slot: "footer", part: genui.id("draft"), component: Target });
 	self.contribute(SessionParts, [
+		sidePart({
+			token: mediaAccess,
+			title: messages.message("mediaAccess"),
+			icon: ImageIcon,
+			component: MediaAccess,
+		}),
 		sidePart({
 			token: gallery,
 			title: messages.message("gallery"),

@@ -1,15 +1,16 @@
+import { observeHeading } from "./heading.ts";
 import { useAnalysisSource } from "./analysis-local.ts";
 import { compareSnapshots } from "./analysis-source.ts";
 import { Button, Input, TextArea } from "@earendil-works/elanor-react";
 import { useMemo, useRef, useState, type ComponentProps } from "react";
 import { describeView, explore, includeContext, initialView, noContext, type View } from "./analysis.ts";
 import { confirmView, editView, instruction, prepareView, readView, undoView } from "./analysis-view.ts";
-import type { Analysis, Cell, EditorProps, Fields } from "./types.ts";
+import type { Analysis, Cell, EditorProps, Fields, ValueReview } from "./types.ts";
 import styles from "./analysis.module.css";
 
 type Props = EditorProps<Analysis>;
 type Model = ReturnType<typeof explore>;
-type Actions = { apply: (next: View) => void; report: (message: string) => void };
+type Actions = { apply: (next: View) => boolean; report: (message: string) => void };
 const display = (cell: Cell) => (cell === null ? "—" : cell === "" ? '""' : String(cell));
 const explain = (error: unknown) => (error instanceof Error ? error.message : "Unable to update the analysis.");
 
@@ -44,6 +45,38 @@ export function Pages({
 	);
 }
 
+export function OriginalAnalysis({ spec }: { spec: Analysis | ValueReview }) {
+	const [start, move] = useState(0);
+	const columns = "itemColumn" in spec ? [spec.itemColumn, spec.valueColumn] : spec.columns;
+	const indices = columns.map(name => spec.columns.indexOf(name));
+	return (
+		<details>
+			<summary>
+				{spec.sourceKind === "illustration" ? "Illustration" : "Supplied snapshot"}
+				{spec.source && ` · ${spec.source}`}{spec.asOf && ` · ${spec.asOf}`}
+			</summary>
+			<div ref={observeHeading} className={styles.scroll} tabIndex={0} role="region" aria-label={spec.title}>
+				<table>
+					<thead><tr>{columns.map(name => <th key={name} scope="col">{name}</th>)}</tr></thead>
+					<tbody>
+						{spec.rows.slice(start, start + 12).map((row, i) => (
+							<tr key={i}>{indices.map(index => <td key={index}>{display(row[index])}</td>)}</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+			<Pages start={start} count={spec.rows.length} move={move} size={12} />
+		</details>
+	);
+}
+
+function usePage(count: number, size: number) {
+	const [offset, move] = useState(0);
+	const last = Math.floor(Math.max(0, count - 1) / size) * size;
+	if (offset > last) move(last);
+	return [Math.min(offset, last), move] as const;
+}
+
 function Results({
 	data,
 	view,
@@ -58,10 +91,11 @@ function Results({
 	toggle: (index: number) => void;
 }) {
 	const [focus, setFocus] = useState<Cell>();
-	const [start, move] = useState(0);
-	const [first, page] = useState(0);
+	const [first, page] = usePage(model.groups.length, 8);
 	const group = data.columns.indexOf(view.group);
 	const rows = group < 0 || focus === undefined ? model.rows : model.rows.filter((r) => r.cells[group] === focus);
+	const [start, move] = usePage(rows.length, 12);
+	if (focus !== undefined && !rows.length) setFocus(undefined);
 	// Only bar geometry is approximate. Render the original exact text throughout.
 	const values = model.groups.map((g) => Number(g.value));
 	const scale = Math.max(0, ...values.map(Math.abs)) || 1;
@@ -92,7 +126,7 @@ function Results({
 						return (
 							<button
 								type="button"
-								key={i}
+								key={JSON.stringify(label)}
 								disabled={group < 0}
 								className={styles.bar}
 								aria-pressed={focus === label}
@@ -120,7 +154,7 @@ function Results({
 						<span role="alert">More than 40 distinct pivot columns. Filter records or choose another field.</span>
 					)}
 					{model.pivot && (
-						<div className={styles.scroll} tabIndex={0} role="region" aria-label="Pivot table">
+						<div ref={observeHeading} className={styles.scroll} tabIndex={0} role="region" aria-label="Pivot table">
 							<table>
 								<thead>
 									<tr>
@@ -167,7 +201,7 @@ function Results({
 				<span>No matching records.</span>
 			) : (
 				<>
-					<div className={styles.scroll} tabIndex={0} role="region" aria-label="Exact records">
+					<div ref={observeHeading} className={styles.scroll} tabIndex={0} role="region" aria-label="Exact records">
 						<table>
 							<thead>
 								<tr>
@@ -180,7 +214,7 @@ function Results({
 							</thead>
 							<tbody>
 								{rows.slice(start, start + 12).map(({ index, cells, value }) => (
-									<tr key={index}>
+									<tr key={JSON.stringify([index, cells])}>
 										<td>
 											<label>
 												<input
@@ -227,6 +261,7 @@ function selectedRows(data: Analysis, view: View, fields: Fields) {
 
 export function AnalysisEditor({ spec, fields, change, library, saveView }: Props) {
 	const [notice, report] = useState("");
+	const [restored, setRestored] = useState(0);
 	const repair = useRef<HTMLDetailsElement>(null);
 	const drafting = !!(fields["analysis:question"]?.trim() || fields["analysis:context"]);
 	const source = useAnalysisSource(spec, drafting);
@@ -246,11 +281,19 @@ export function AnalysisEditor({ spec, fields, change, library, saveView }: Prop
 	);
 	function apply(next: View) {
 		try {
-			change(editView(data, fields, next));
-			report(`Updated: ${describeView(next)}`);
+			const patch = editView(data, fields, next);
+			if (patch["analysis:view"]) change(patch);
+			report(patch["analysis:view"] ? `Updated: ${describeView(next)}` : "");
+			return true;
 		} catch (error) {
 			report(explain(error));
+			return false;
 		}
+	}
+	function restoreView(next: View) {
+		if (!apply(next)) return false;
+		setRestored(n => n + 1);
+		return true;
 	}
 	function include(indices: number[]) {
 		try {
@@ -272,6 +315,7 @@ export function AnalysisEditor({ spec, fields, change, library, saveView }: Prop
 					<details ref={repair}>
 						<summary>Check column mapping</summary>
 						<Mapping
+							key={source.edition}
 							saved={fields["analysis:view"]}
 							data={data}
 							apply={apply}
@@ -300,12 +344,12 @@ export function AnalysisEditor({ spec, fields, change, library, saveView }: Prop
 			{!invalid && (
 				<details>
 					<summary>Pivot, filter & calculate</summary>
-					<Settings key={JSON.stringify(view)} data={data} view={view} apply={apply} report={report} />
+					<Settings key={`${source.edition}:${restored}`} data={data} view={view} apply={apply} report={report} />
 				</details>
 			)}
 			<details>
 				<summary>Private views</summary>
-				<Views data={data} view={view} apply={apply} report={report} library={library} saveView={saveView} />
+				<Views key={source.edition} data={data} view={view} apply={restoreView} report={report} library={library} saveView={saveView} />
 			</details>
 			<div role="status">{notice}</div>
 			<span className={styles.hint}>
@@ -313,7 +357,7 @@ export function AnalysisEditor({ spec, fields, change, library, saveView }: Prop
 				question draft.
 			</span>
 			<Results
-				key={JSON.stringify([view, data.asOf])}
+				key={`${source.edition}:${view.group}`}
 				data={data}
 				view={view}
 				model={model}
@@ -388,9 +432,19 @@ function Select<T extends string>({
 
 type SettingsProps = Actions & { data: Analysis; view: View };
 function Settings({ data, view, apply, report }: SettingsProps) {
-	const [formula, setFormula] = useState(view.formula);
-	const [filter, setFilter] = useState(view.filter);
+	const [draftFormula, setFormula] = useState<string>();
+	const [draftFilter, setFilter] = useState<View["filter"]>();
 	const [command, setCommand] = useState("");
+	const formula = draftFormula ?? view.formula;
+	const filter = draftFilter ?? view.filter;
+	function restore() {
+		setFormula(undefined);
+		setFilter(undefined);
+		setCommand("");
+	}
+	function applyFilter(next: View["filter"]) {
+		if (apply({ ...view, filter: next })) setFilter(undefined);
+	}
 	const { columns } = data;
 	const optional = ["", ...columns];
 	return (
@@ -467,11 +521,11 @@ function Settings({ data, view, apply, report }: SettingsProps) {
 				)}
 				<Action
 					disabled={filter.mode === "active" && !filter.column}
-					onClick={() => apply({ ...view, filter: filter.mode === "active" ? { ...filter, text: "" } : filter })}
+					onClick={() => applyFilter(filter.mode === "active" ? { ...filter, text: "" } : filter)}
 				>
 					Apply filter
 				</Action>
-				<Action hierarchy="tertiary" onClick={() => apply({ ...view, filter: initialView(data).filter })}>
+				<Action hierarchy="tertiary" onClick={() => applyFilter(initialView(data).filter)}>
 					Clear filter
 				</Action>
 			</div>
@@ -490,11 +544,14 @@ function Settings({ data, view, apply, report }: SettingsProps) {
 								spellCheck={false}
 								maxLength={256}
 								placeholder={`[${view.measure}] * 2`}
-								onValueChange={setFormula}
+								onValueChange={text => setFormula(text === view.formula ? undefined : text)}
 							/>
 						</label>
 						<Action
-							onClick={() => apply({ ...view, formula: formula.trim(), op: view.op === "count" ? "sum" : view.op })}
+							onClick={() => {
+								if (apply({ ...view, formula: formula.trim(), op: view.op === "count" ? "sum" : view.op }))
+									setFormula(undefined);
+							}}
 						>
 							{formula.trim() || !view.formula ? "Calculate" : "Clear formula"}
 						</Action>
@@ -518,7 +575,12 @@ function Settings({ data, view, apply, report }: SettingsProps) {
 					disabled={!command.trim()}
 					onClick={() => {
 						try {
-							apply(instruction(data, view, command));
+							const next = instruction(data, view, command);
+							if (apply(next)) {
+								setCommand("");
+								if (next.filter !== view.filter) setFilter(undefined);
+								if (next.formula !== view.formula) setFormula(undefined);
+							}
 						} catch (error) {
 							report(explain(error));
 						}
@@ -527,6 +589,12 @@ function Settings({ data, view, apply, report }: SettingsProps) {
 					Apply change
 				</Action>
 			</div>
+			{(draftFormula !== undefined || draftFilter || command) && (
+				<div className={styles.row}>
+					<span className={styles.hint}>Only applied settings are saved or included in a reply.</span>
+					<Action hierarchy="tertiary" onClick={restore}>Restore applied settings</Action>
+				</div>
+			)}
 			<span className={styles.hint}>
 				Local commands: average cost by school across status, group by school and exclude cancellations, calculate
 				[Cost] / 2, sort by cost descending, clear filter, reset view. Use your column names.
@@ -572,8 +640,7 @@ function Mapping({
 					disabled={[...replacements.values()].some((c) => !c)}
 					onClick={() => {
 						try {
-							apply(confirmView(data, saved, replacements));
-							cancel();
+							if (apply(confirmView(data, saved, replacements))) cancel();
 						} catch (error) {
 							report(explain(error));
 						}

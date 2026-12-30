@@ -1,5 +1,12 @@
 # GenUI changelog
 
+## [0.2.0] — private media previews and a searchable gallery
+
+- When you ask to preview an image or video outside the working folder, choose the original privately in Pi Files. Allow one preview or grant access to a file or folder for this session. The default is one hour. Other readers make their own selections. This does not extend anyone’s Pi Files permissions.
+- Review or revoke session grants in **Media access**. Revocation stops new previews, not links Pi Files already issued. Video links can continue working for up to an hour.
+- Search the gallery by task or component, edit examples and run them without sending a reply. Use keyboard controls or the step buttons to adjust sliders precisely.
+- Review and send replies on narrow screens, even with larger text. Round buttons wrap and keep a touch target at least 44 pixels tall on phones. **Send reply** replaces **Submit**.
+
 ## [0.1.0] — inline project media
 
 This is a version-label reset from 2.2.0; the plugin code is unchanged.

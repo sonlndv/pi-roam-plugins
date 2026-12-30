@@ -73,7 +73,11 @@
 .inlineChoices label {
 	box-sizing: border-box;
 	min-block-size: 44px;
-	padding: var(--semantic-dimension-space-gap-small);
+	/* Pi scales both the radio and its gutters. Leave room for the
+	   recommendation at double text size without shrinking the target. */
+	--choice-gutter: min(var(--semantic-dimension-space-gap-small), 2vw);
+	gap: var(--choice-gutter);
+	padding: var(--semantic-dimension-space-gap-small) var(--choice-gutter);
 	border: 1px solid var(--semantic-color-border-secondary);
 	border-radius: var(--semantic-dimension-radius-medium);
 }

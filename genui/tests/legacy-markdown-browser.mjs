@@ -6,6 +6,7 @@ try {
 	const page = await browser.newPage({ viewport: { width: 360, height: 640 }, colorScheme: "dark" });
 	await page.goto(pathToFileURL("dist/preview.html").href);
 	const source = 'Card("Summary", [Markdown("**Renders inline**"), Progress(0.5, max:1), Text("Example: Markdown(123)")])\n';
+	await page.getByText("Edit source (ui)", { exact: true }).click();
 	await page.getByLabel("Playground", { exact: true }).fill(source);
 	const old = await page.locator("iframe").elementHandle();
 	await page.getByRole("button", { name: "Run", exact: true }).press("Enter");

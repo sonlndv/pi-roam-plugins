@@ -153,7 +153,7 @@ export async function responsiveEvidence({ t, pi, client, wait, typeNote, scoped
 	const expected = "Tuition review\nQ1: Pay per lesson\n  Note: Kiểm tra giá";
 	await click("Review reply");
 	await wait(`${panel}.querySelector('textarea[aria-label="Reply to Pi"]')?.value === ${JSON.stringify(expected)}`);
-	await click("Submit");
+	await click("Send reply");
 	await wait(`document.body.innerText.includes('Tuition received.')`);
 	const { items } = await client.root(async (ctx) => withTicks(await ctx.get(AgentConversation, addr), "read")
 		.entries({ limit: 10, order: "ascending" }, ctx), context);

@@ -3,6 +3,7 @@ import { mkdtemp, cp, rm, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import assert from "node:assert/strict";
+import { parseArgs } from "node:util";
 import { BACKGROUND_CONTEXT as context, uuidv7, withTicks } from "@earendil-works/pi-roam/v1";
 import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { AgentConversation, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
@@ -19,6 +20,22 @@ import {
 import { authored } from "./authored.mjs";
 import { connectedReply, lessons } from "./connected-reply.mjs";
 import { compactRound, followup, review } from "./compact-round.mjs";
+// These cases each create their own session and can run without the earlier flows.
+const isolated = new Map([
+	["long-answers", async () => (await import("./long-answers.mjs")).longAnswers],
+	["device-workflow", async () => (await import("./device-workflow.mjs")).deviceWorkflow],
+	["inspection", async () => (await import("./native-interaction.mjs")).inspection],
+	["monitoring", async () => (await import("./analysis-browser.mjs")).monitoring],
+	["monitoring-conflict", async () => (await import("./analysis-browser.mjs")).monitoringConflict],
+	["failed-reservation", async () => (await import("./analysis-browser.mjs")).failedReservation],
+	["analysis-state", async () => (await import("./analysis-browser.mjs")).analysisState],
+	["sensitive-conflicts", async () => (await import("./native-interaction.mjs")).sensitiveConflicts],
+	["decision-parity", async () => (await import("./decision-parity.mjs")).decisionParity],
+]);
+const { values: { case: focus } } = parseArgs({ options: { case: { type: "string" } } });
+if (focus !== undefined && !isolated.has(focus)) {
+	throw new Error(`Unknown browser case: ${focus}. Choose ${[...isolated.keys()].join(" or ")}.`);
+}
 const fence = (spec) => "```genui\n" + JSON.stringify(spec) + "\n```";
 const question = fence({
 	kind: "decision",
@@ -83,9 +100,11 @@ try {
 		}
 		throw new Error(`Not found: ${expression}`);
 	};
-	try {
-		console.log("browser ready");
-		const pi = await server.host.root(async (ctx) => (await ctx.get(Things, {})).pi({}, ctx), context);
+	const scoped = (title, label) =>
+		b.evaluate(
+			`Array.from(document.querySelectorAll('dialog[aria-label="${title}"] button,dialog[aria-label="${title}"] label')).find(e=>e.textContent.trim()===${JSON.stringify(label)}).click()`,
+		);
+	async function runFull(pi, client) {
 		const provider = await testModelProvider(
 			server,
 			{
@@ -118,7 +137,6 @@ try {
 				),
 			context,
 		);
-		const client = await server.client(t.as, context);
 		const addr = { session, conversation: "1" };
 		console.log("test session ready");
 		await client.root(
@@ -164,12 +182,8 @@ try {
 			await wait(`${mixedDialog}.querySelector('section[aria-label="${title}"]')`);
 		}
 		const combined = `${mixedDialog}.closest('[data-transcript-answer="final"]')`;
-		assert.equal(await b.evaluate(`[...${combined}.querySelectorAll('button')].filter(b=>b.innerText==='Submit').length`), 1, "one submission per mixed answer");
+		assert.equal(await b.evaluate(`[...${combined}.querySelectorAll('button')].filter(b=>b.innerText==='Send reply').length`), 1, "one submission per mixed answer");
 		assert.match(await b.text("body"), /const x = 1/);
-		const scoped = (title, label) =>
-			b.evaluate(
-				`Array.from(document.querySelectorAll('dialog[aria-label="${title}"] button,dialog[aria-label="${title}"] label')).find(e=>e.textContent.trim()===${JSON.stringify(label)}).click()`,
-			);
 		await scoped("Combined reply", "Expand");
 		await wait(`document.querySelector('dialog:modal')`);
 		await b.evaluate(`(() => {
@@ -191,7 +205,7 @@ try {
 		const mixedPreview = `${mixedDialog}.querySelector('[aria-label="Reply preview"]').textContent`;
 		await wait(`${mixedPreview}.includes('Exclude A: Schema') && ${mixedPreview}.includes('Please verify this claim.')`);
 		assert.equal(await b.evaluate(`${mixedPreview}.includes('Costs')`), false, "private pivot must stay private");
-		assert.ok(await b.evaluate(`[...${mixedDialog}.querySelectorAll('button')].find(b=>b.innerText==='Submit').disabled`));
+		assert.ok(await b.evaluate(`[...${mixedDialog}.querySelectorAll('button')].find(b=>b.innerText==='Send reply').disabled`));
 		console.log("Verified mixed Pele, legacy UI, code, plan conflict, targeted verification and analysis expansion");
 		// The mobile transcript scrolls as it virtualizes the mixed answer. Focus
 		// by accessible name instead of racing a moving pointer target.
@@ -282,14 +296,28 @@ try {
 		await (await import("./legacy-handoff.mjs")).legacyHandoff({ t, pi, client, context });
 		await (await import("./partial-failure.mjs")).partialFailure({ t, pi, client, context, wait, fence, typeNote });
 		await (await import("./changing-advice.mjs")).changingAdvice({ t, pi, context, wait, fence });
-		await (await import("./long-answers.mjs")).longAnswers({ t, pi, client, wait, scoped });
+		await (await isolated.get("long-answers")())({ t, pi, client, wait, scoped });
 		await (await import("./quick-choice.mjs")).quickChoice({ t, pi, client, wait, fence, typeNote, scoped });
 		await (await import("./review-contributions.mjs")).reviewContributions({ t, pi, client, wait, scoped, typeNote });
 		await (await import("./responsive-evidence.mjs")).responsiveEvidence({ t, pi, client, wait, typeNote, scoped });
-		await (await import("./device-workflow.mjs")).deviceWorkflow({ t, pi, client, wait });
+		await (await isolated.get("device-workflow")())({ t, pi, client, wait });
+		await (await isolated.get("inspection")())({ t, pi, client, wait, scoped });
+		await (await isolated.get("monitoring")())({ t, pi, client, wait, scoped });
+		await (await isolated.get("monitoring-conflict")())({ t, pi, client, wait, scoped });
+		await (await isolated.get("failed-reservation")())({ t, pi, client, wait, scoped });
+		await (await isolated.get("analysis-state")())({ t, pi, client, wait, scoped });
+		await (await isolated.get("sensitive-conflicts")())({ t, pi, client, wait, scoped });
+		await (await isolated.get("decision-parity")())({ t, pi, client, wait, scoped });
+	}
+	try {
+		console.log("browser ready");
+		const pi = await server.host.root(async (ctx) => (await ctx.get(Things, {})).pi({}, ctx), context);
+		const client = await server.client(t.as, context);
+		if (focus === undefined) await runFull(pi, client);
+		else await (await isolated.get(focus)())({ t, pi, client, wait, scoped });
 		assert.deepEqual(b.errors, []);
 		assert.deepEqual(server.errors, []);
-		console.log("Verified single delivery and revision.");
+		if (focus === undefined) console.log("Verified single delivery and revision.");
 	} catch (error) {
 		console.error(
 			"Page:",

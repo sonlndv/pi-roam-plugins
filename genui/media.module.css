@@ -1,7 +1,10 @@
 .preview {
+	container-type: inline-size;
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: var(--semantic-dimension-space-gap-small);
 	justify-items: start;
+	align-content: start;
 	margin: var(--semantic-dimension-space-gap-medium) 0;
 	min-inline-size: 0;
 	max-inline-size: 100%;
@@ -11,6 +14,23 @@
 	color: var(--semantic-color-text-secondary);
 	overflow-wrap: anywhere;
 }
+.loading {
+	grid-area: 2 / 1;
+	min-block-size: min(35vh, 21rem);
+}
+.loading + :is(img, .pictureButton) {
+	grid-area: 2 / 1;
+	visibility: hidden;
+}
+.loading:has(+ video) {
+	min-block-size: 0;
+	align-self: start;
+	z-index: 1;
+	background: var(--semantic-color-background-surface);
+	padding: var(--semantic-dimension-space-gap-x-small) var(--semantic-dimension-space-gap-small);
+	border-end-end-radius: var(--semantic-dimension-radius-medium);
+	pointer-events: none;
+}
 .preview img, .preview video {
 	display: block;
 	max-inline-size: 100%;
@@ -18,7 +38,11 @@
 	object-fit: contain;
 	border-radius: var(--semantic-dimension-radius-medium);
 }
-.preview video { inline-size: min(100%, 46rem); }
+.preview video {
+	grid-area: 2 / 1;
+	inline-size: min(100%, 46rem);
+	aspect-ratio: auto 16 / 9;
+}
 .pictureButton {
 	padding: 0;
 	border: 0;
@@ -28,12 +52,89 @@
 	border-radius: var(--semantic-dimension-radius-medium);
 	cursor: pointer;
 }
+@container (inline-size < 28rem) {
+	.preview[data-genui-media="image"] > :is(.loading, .pictureButton, img) {
+		--slot: min(44cqi, 25vh, 8rem);
+		min-block-size: 0;
+		block-size: var(--slot);
+		object-fit: scale-down;
+	}
+	.pictureButton img {
+		max-block-size: var(--slot);
+		margin-inline: auto;
+	}
+	.pictureButton { min-inline-size: 44px; }
+	.preview[data-genui-media="video"] > :is(video, .loading:last-child) {
+		min-block-size: 0;
+		block-size: min(56.25cqi, 35vh);
+	}
+}
+.pictureButton:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .actions {
 	display: flex;
 	flex-wrap: wrap;
+	max-inline-size: 100%;
 	gap: var(--semantic-dimension-space-gap-small);
 }
-/* Let a scroll-to-preview or keyboard focus clear Pi's floating composer. */
+.actions button {
+	max-inline-size: 100%;
+	block-size: auto;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+@media (any-pointer: coarse) {
+	.actions button { min-block-size: 44px; }
+}
+/* Clear the floating composer and scaled jump-to-end control. */
 .preview, .preview :is(video, button) {
-	scroll-margin-block-end: calc(var(--transcript-dock-overlap, 0px) + 48px);
+	scroll-margin-block-end: calc(var(--transcript-dock-overlap, 0px) + 3rem);
+}
+.manager, .details, .review {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	align-content: start;
+	gap: var(--semantic-dimension-space-gap-medium);
+	min-inline-size: 0;
+	max-inline-size: 100%;
+	font: var(--semantic-typography-ui-primary);
+	overflow-wrap: anywhere;
+}
+.manager {
+	padding: var(--semantic-dimension-space-padding-large);
+	block-size: 100%;
+	overflow: auto;
+}
+.manager h2 { font: inherit; font-weight: 600; margin: 0; }
+.manager .details {
+	padding-block-start: var(--semantic-dimension-space-padding-medium);
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+.details {
+	font: var(--semantic-typography-ui-secondary);
+	gap: var(--semantic-dimension-space-gap-small);
+}
+.details bdi, .review bdi { user-select: text; white-space: pre-wrap; }
+.review { container-type: inline-size; }
+@container (inline-size < 20rem) {
+	.review [data-iconless]:is(button, div) {
+		grid-template-columns: minmax(0, 1fr);
+		padding-block: var(--semantic-dimension-space-padding-small);
+	}
+	.review [data-iconless] > span:last-child { justify-content: space-between; }
+	.review .actions button { inline-size: 100%; }
+	.review [data-iconless] span, .review [data-files-entry] span {
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+}
+[data-sheet-frame="drawer"]:has(.review) > :first-child { flex-wrap: wrap; }
+[data-sheet-frame="drawer"]:has(.review) > :first-child > :first-child { min-inline-size: max-content; }
+[data-sheet-frame="drawer"]:has(.review) [data-sheet-close] { margin-inline-start: auto; }
+body:has(.review) [data-pick-sheet] [data-pick-option] {
+	grid-template-columns: minmax(0, 1fr) max-content;
+	padding-block: var(--semantic-dimension-space-padding-small);
+}
+body:has(.review) [data-pick-sheet] [data-pick-option] span {
+	white-space: normal;
+	overflow-wrap: anywhere;
 }

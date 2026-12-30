@@ -12,7 +12,11 @@ GenUI turns parts of Pi’s replies into controls you can use inside the convers
 2. Open **This Pi → Plugins** and turn on **Generative UI** (`son.genui`). It starts off by default.
 3. Open a chat and paste one of the prompts below. Pi chooses how to present the answer, so the exact layout can vary. Ask for **plain text** when you don’t want controls.
 
-**Want to try it without a model?** Open **Session → + → GenUI gallery**. Choose **Connected answer** and change the number of lessons from 40 to 60. At $25 per lesson the estimate changes from $1,000 to $1,500, making the $1,200 pass cheaper. The gallery is a sandbox: it cannot send replies. **Restart** resets the example.
+**Want to try it without a model?** Open **Session → + → GenUI gallery**. Choose **Connected answer** and change the number of lessons from 40 to 60. At $25 per lesson the estimate changes from $1,000 to $1,500, making the $1,200 pass cheaper. The gallery is a sandbox: it cannot send replies. Search by task or component name. **Native reply** examples show how a reply works in chat. **Local visual** examples let you explore data. **Compatibility** examples demonstrate older controls. Replies stay in the preview. You can review an offer before using **Copy** or **Open link**. Those controls really do copy text or open a new tab.
+
+**Edit source** shows the JSON or `ui` for the current example. **Run** applies your edits. **Restart** resets the preview to what you last ran, without applying a newer draft. Each example keeps its edits until you close the gallery. Choose **Restore original** and confirm **Discard edits** to undo changes to just that example.
+
+Some examples use original illustrations bundled with the gallery. They are not screenshots, proof or links to your files. **Acceptance evidence** and **Provenance deploy** show a separate `Compare` below the summary. Running edited source or pasting the same code into chat does not load gallery artwork. Restore the original example to see the illustrations again.
 
 ## Compare video views
 
@@ -28,7 +32,7 @@ Continue the chat, or use this prompt on its own:
 
 > Make an interactive GenUI slider for promoting Earthrise. Let me change the budget from $0 to $250 in $5 steps, starting at $50. Assume $10 per 1,000 impressions and a 2% click rate. Show estimated impressions, clicks and progress toward 20,000 impressions. This is a simulation only.
 
-**Try it:** Drag the slider to **$200**. The estimates should change as you drag.
+**Try it:** Drag the slider to **$200**. The estimates change as you drag. For an exact step, use the minus and plus buttons or focus the slider and press an arrow key. Home and End take you to the limits. Moving vertically over the slider scrolls the conversation without changing the budget.
 
 | Budget | Estimated impressions | Estimated clicks | Progress |
 | ---: | ---: | ---: | ---: |
@@ -58,10 +62,22 @@ Use a short video and a cover photo that are already in this conversation’s wo
 
 **Try it:** Press play, pause on a frame, then select the image to open Pi’s file viewer beside the conversation. Pi needs the actual files, not just a video title or a link.
 
+## Preview a file outside the working folder
+
+Ask for the kind of preview you want. You do not need to paste a private path into chat.
+
+> Show a video from outside this working folder. Let me choose the original in Pi Files.
+
+1. Open the request and pick the video in Pi Files. Check the resolved **File** at the top of the review sheet. Only you see your selection. Other readers pick their own files.
+2. Choose **Allow once** for just this file, or set **Access** to **This session**. Under **Where**, keep **This file** or select **Choose a folder…**. If you pick a folder, check the **Folder** shown below the file. Folder access covers later images and videos you explicitly pick in that folder or its visible subfolders.
+3. For session access, check **Ends** before you choose **Allow for this session**. The default is **In 1 hour**. The other options are **When I take it back**, **In 15 minutes**, **In 4 hours**, **In a day**, and **In a week**. **Cancel** abandons the draft. **Deny** closes this request for you alone.
+
+To stop session previews, open **Media access** in the session’s side panel. Under **Your media access in this session**, check the machine, file or folder, and deadline. Select **Take back access** for the scope you want to stop.
+
 ## If something is missing
 
 - **No interactive answer?** Check that Generative UI is on. Try the gallery to separate a display problem from the model’s choice of response. For a calculator, explicitly ask for a GenUI slider with live results.
-- **No media preview?** Check that the file is in this conversation’s working folder or this session’s uploads, that you have permission to read it, and that your browser can decode it. External URLs and arbitrary local paths do not embed.
+- **No media preview?** Check Pi Files access and browser support for the format. For media outside this session’s uploads and working folder, ask for a private file selection. You cannot use the request to gain access to a file Pi Files cannot already read. External URLs and arbitrary local paths do not embed.
 - **Can’t send from the gallery?** That’s intentional. Use a real chat to send answers.
 
 ## Reference
@@ -70,8 +86,8 @@ Once enabled, GenUI provides the agent with guidance, authoring and preview tool
 
 ## Answering in chat
 
-- A Round groups independent questions. A valid untouched recommendation counts on **Submit**. **Decide later** and **Need more information** are explicit unresolved answers. Sensitive choices start blank. When the Round is complete and valid, the exact reply appears inline. Press **Submit** directly; opening the editor is optional. No conversational reply or review authorizes an action.
-- Check the counts, jump to the first unanswered question and optionally use **Review reply** to inspect or edit the outgoing text. In standalone plan, research and analysis cards use **Edit & submit**. Reconcile manual edits if the structured answers change. **Submit** sends to the original conversation as the signed-in person, without writing to the composer.
+- A Round groups independent questions. A valid untouched recommendation counts on **Send reply**. **Decide later** and **Need more information** are explicit unresolved answers. Sensitive choices start blank. Sensitive choices show the valid reply inline. Press **Send reply** directly; opening the editor is optional. No conversational reply or review authorizes an action.
+- Check the counts, jump to the first unanswered question and optionally use **Review reply** to inspect or edit the outgoing text. In standalone plan, research and analysis cards use **Edit reply**. Reconcile manual edits if the structured answers change. **Send reply** sends to the original conversation as the signed-in person, without writing to the composer.
 - A busy agent receives a follow-up. The plugin reserves a private request before sending and records acceptance only after Pi acknowledges it. If delivery is uncertain, check the conversation and use **Retry** to reuse the same request ID. The queue label matches the personal follow-up by text for display only. Acceptance does not prove the agent has read it.
 - **Revise** creates a new reply and leaves the original in the transcript. Changed structured choices identify dependent topics when the author supplied `affects`. The agent must supply confirmed history and decide which questions need revisiting; the plugin cannot reconstruct undeclared dependencies or infer decisions from free text.
 
@@ -79,9 +95,22 @@ Once enabled, GenUI provides the agent with guidance, authoring and preview tool
 
 Call `son__genui__media` with the full path returned for a generated or uploaded file in this session’s uploads, its `kind` (`image` or `video`), and a useful `label`. Copy the returned `genui-media` fence into the finished reply where the preview belongs. An optional `caption` is displayed in chat. PNG, JPEG, WebP, GIF, AVIF, BMP, MP4, M4V, WebM, MOV and Ogg video are supported subject to browser decoding. A reply can show four previews.
 
-Images open in the standard file viewer when pressed. Videos have playback controls and do not autoplay. Previews ask for file access as the current reader. Markdown and other ordinary file links still open in the File pane. No external URL, generic local path, HTML or SVG embedding.
+The upload tool checks that the path names a direct child of this session’s uploads. It does not read the file or verify that it exists. Narrow chats show compact previews. Select an image to see the original in Pi Files. Videos have playback controls and do not autoplay. You can open the file viewer even while a video loads. Previews ask for file access as the current reader. Markdown and other ordinary file links still open in the File pane. No external URL, generic local path, HTML or SVG embedding.
 
-For an existing image or video the person explicitly asks to see in the conversation’s working folder, call `son__genui__project_media`. It returns a reference restricted to that conversation, working folder and machine. GenUI plays the original through Pi Files instead of copying or uploading it. Paths outside the working folder, symlinks and hidden paths are not admitted. If the browser cannot decode the file, use **Open in file viewer**.
+For an existing image or video the person explicitly asks to see in the conversation’s working folder, call `son__genui__project_media`. It returns a reference restricted to that conversation, working folder and machine. GenUI plays the original through Pi Files instead of copying or uploading it. Paths outside the working folder, symlinks and hidden paths are not admitted. A sibling directory in the same repository is still outside the conversation’s working folder.
+
+For these upload and project previews, use **Open in file viewer** if the browser cannot display the file. GenUI rechecks the reference and Pi Files access before opening it. If the original is no longer reachable, the viewer action disappears. After restoring access or correcting the file, press **Retry preview**. Never make a scratch copy to work around these boundaries.
+
+### Private media requests
+
+For an explicitly requested outside image or video, call `son__genui__request_media` with `kind`, a public `label`, and an optional public `caption`. Copy the returned `genui-media` fence. It identifies the request, not a file or an approval. Do not include paths, slashes, URLs, or private details. GenUI never opens a private selection in the shared File pane. It grants no rights to the agent or to other readers.
+
+The request belongs to the originating session, conversation, machine, and media kind. Pi checks each reader’s current file access. A picker can resolve a link before returning a selection. Review the displayed destination. GenUI rejects unresolved links, hidden paths, nonregular files, and folders at or above home or at a filesystem root. A five-minute review expires without approval. The server checks the file’s location, size, and modification time again at approval.
+
+- **Allow once** authorizes one attempt to issue a private preview. Scrolling past the card does not use it. If the response is lost after the server commits the decision, a reload or second tab cannot issue another link. Ask for a new request.
+- **Allow for this session** applies to that reader, session, machine, and resolved path. It covers eligible replacements at the same path, not a frozen copy. A later request still needs an explicit file pick. A covered pick needs no new approval. Closing a tab, reloading, restarting Pi, or archiving and reopening the same session does not cancel a valid grant. **When I take it back** never extends to another session.
+- **Permanent removal:** Removing a person from Pi clears their private media decisions and grants across sessions. Other readers keep theirs. Removing a session clears its media requests and all readers’ decisions and grants for that session. Pi does not replay cleanup that GenUI missed while it was off.
+- **Expiry and revocation** stop new GenUI previews under that grant. They cannot recall delivered bytes or invalidate an already issued Pi Files link. An image link allows one request within 60 seconds. A video link can serve repeated range requests for up to one hour so seeking works, even after a shorter GenUI grant ends. These links address paths, not immutable file versions. Keep them private.
 
 ## Approving a new action
 
@@ -97,6 +126,7 @@ In code mode, inspect `api("son__genui")`. Return the tool result to yourself, t
 
 | Tool | When to use it |
 | --- | --- |
+| `son__genui__catalog` | Find up to eight matching example titles, keys, intents, formats and capabilities. Search by task, component name or exact key. It returns metadata, not sample source or live data. |
 | `son__genui__decision` | One choice, including yes/no, or a Round. Use stable question IDs, distinct labels, exact recommendations with reasons, `sensitive:true` for deliberate, unpreselected choices and `history` for confirmed decisions. Defer dependent questions. Mark in-scope implementation choices `intent:"implementation"` and continue once they are submitted. A reply cannot expand permission or waive required approvals. |
 | `son__genui__answer` | A choice or Round with linked evidence, estimates or item reviews. Use **one** such block for one shared native draft and reply. |
 | `son__genui__plan` | Include/exclude, edit and comment by stable step ID. `dependsOn` checks indirect conflicts. Supply `previous` and `unresolved` for revision comparison. |
@@ -113,7 +143,7 @@ In code mode, inspect `api("son__genui")`. Return the tool result to yourself, t
 
 ### Connecting evidence to questions
 
-An `answer` requires questions and sections. Use distinct, stable IDs, not layout instructions or matching titles. Show shared evidence once and question-specific context next to the options. When a finished answer has several verified native blocks, **Combined reply** groups their editors at the last native block. Each keeps its own fields, even for repeated question IDs. One preview and Submit cover the whole answer. Unused review sections stay out; edit the plan or choose **Include plan review** to contribute it. Adding a reviewed legacy offer does not require a question about an idle analysis or finding.
+An `answer` requires questions and sections. Use distinct, stable IDs, not layout instructions or matching titles. Show shared evidence once and question-specific context next to the options. When a finished answer has several verified native blocks, **Combined reply** groups their editors at the last native block. Each keeps its own fields, even for repeated question IDs. One preview and **Send reply** cover the whole answer. Unused review sections stay out; edit the plan or choose **Include plan review** to contribute it. Adding a reviewed legacy offer does not require a question about an idle analysis or finding.
 
 If the signed-in person already has an independent draft, pending request or receipt for these blocks, the older editors stay separate and labelled. The plugin does not migrate, combine or resend those records. Retry uses the original reserved text even if a chart is no longer available.
 
@@ -136,7 +166,7 @@ For a likely missed choice or malformed standalone card the worker can request o
 - **Open snapshot** accepts a user-selected UTF-8 CSV with headers or a query export up to 1 MiB. Limits: 40 columns, 5,000 rows, 50,000 cells, 40 distinct pivot columns. These are snapshots, not source permissions.
 - **Monitor file** uses the browser's read-only file picker where supported. It rechecks access every 30 seconds while mounted. An external producer must refresh an export. No database connector, stored file handle, credential, background service or arbitrary query execution. `purpose: "monitoring"` offers monitoring rather than assuming permission. During an Ask Pi draft the reviewed values stay fixed. For a decision in another card choose **Pause for review** first. Compare updates before adoption. Permission loss stops refresh and leaves the last snapshot visible.
 - **Private views** save settings, including filter text, not file contents. Review column replacements before reusing a view. Local commands include “Average cost by school across status”, “Group by school and exclude cancellations” and “Calculate [Cost] / 2”. This is a bounded command grammar with one-step Undo, not an unrestricted natural-language interpreter. Formulas allow arithmetic, parentheses and column references, not code.
-- **Ask Pi** sends a question only after Submit. Including view settings or up to ten records adds those exact values to the private draft and preview. A selected row includes all its fields. Raw file contents otherwise stay in the mounted editor. Reopening a card requires reselecting a local file.
+- **Ask Pi** sends a question only after **Send reply**. Including view settings or up to ten records adds those exact values to the private draft and preview. A selected row includes all its fields. Raw file contents otherwise stay in the mounted editor. Reopening a card requires reselecting a local file.
 - Pi stores native drafts, receipts and view settings in a Chord table scoped to the authenticated person. A second sign-in can resume synced drafts. Unsynced changes are page-local and can be lost on reload; wait for saving to finish. On concurrent edits, copy the local draft before reloading. No browser storage is used. Never include secrets in answers, views or drafts.
 
 ## Legacy `ui` cards
@@ -153,7 +183,7 @@ Card("Example", [Slider($seats, 1, 50, label: "Seats"), Metric("Total", "$" + fm
 Use a sentence before the block. Put each statement on its own line. Inputs bind to `$state`; derived names and expressions recompute locally. Named arguments come after positional arguments. A `Card` can contain `Row`, `Stack`, `Grid`, `Metric`, `Table`, `Chart`, `Diagram`, `Plan`, `Decision`, `Form`, `Choice`, `Toggle`, `Slider`, `Input`, `Button` and more. For the exact syntax, see the examples in the gallery.
 
 - Existing `Send(text)` offers text; `Queue(text)`, comments and edits collect within the card. Inspect the offer, then **Add to reply** in Pi to include it in the matching private draft. A legacy-only answer can open its own native draft. If the destination is ambiguous or missing, copy the text instead. Dismissing does nothing. Neither the frame nor the bridge can send or overwrite the composer.
-- Legacy experiments can reset on remount. An added contribution survives in the native draft once synced. In the gallery, offers are copy-only.
+- Legacy experiments can reset on remount. An added contribution survives in the native draft once synced. Gallery replies cannot be sent, but the review lets you copy text or open a proposed link.
 - The supported subset uses inline data. There is no access to workspace files, Git, agents, audio or external services (including map tiles and image search). No `app` HTML execution, `render_ui` tool, automatic legacy repair or Paseo commands. Use Pi's HTML widgets for custom apps.
 
 ## Appearance
@@ -162,19 +192,22 @@ Chat cards and the session gallery follow Pi's current semantic colors, UI and c
 
 ## Build and verification
 
-From `genui/` with Node 26.15.1+ and Chromium:
+From `genui/` in a fresh, isolated checkout with Node 26.15.1+ and Chromium, use a short, writable temporary directory outside hidden folders. Never install dependencies in a running plugin or a linked SDK tree.
 
 ```sh
 npm ci --ignore-scripts
-npm run check
-npm test
-PI_ROAM_BROWSER_TESTS=1 CHROMIUM_BIN=/usr/bin/chromium npm run test:browser
+PI_ROAM_BROWSER_TESTS=1 CHROMIUM_BIN=/usr/bin/chromium npm run verify
 PI_ROAM_BROWSER_TESTS=1 CHROMIUM_BIN=/usr/bin/chromium node tests/project-media-browser.mjs
 PI_ROAM_BROWSER_TESTS=1 CHROMIUM_BIN=/usr/bin/chromium node tests/approval-browser.mjs
 PI_ROAM_BROWSER_TESTS=1 CHROMIUM_BIN=/usr/bin/chromium node tests/media-browser.mjs
+CHROMIUM_BIN=/usr/bin/chromium node tests/legacy-markdown-browser.mjs
 ```
 
-The browser commands test the gallery, conversation replies and approvals in temporary Pis with a scripted provider and isolated storage. It never targets an existing session. The npm SDK is 1.11; the local target also supports 1.10. `npm test` includes the upstream suites and native behavior tests.
+`verify` builds once, then runs type and plugin checks, the unit and server tests, and the gallery, main Pi, and media permission browser suites in order. Run the supplemental commands above separately. It stops on failure. The standalone `check`, `test` and `test:browser` commands still build first when run on their own.
+
+During iteration, run only the relevant check. For a narrow unit rerun, use `npm run build` followed by `npm run test:built -- tests/<file>.test.mjs`. Reuse those build outputs only while that checkout's build inputs and dependencies are unchanged. Keep one browser run per machine at a time when RAM is tight; run full `verify` on the final candidate.
+
+The browser checks run against temporary Pis with a scripted provider and isolated storage. They never target an existing session. The locked SDK is Pi Roam 1.11.0. The unit suite includes the upstream suites and native behavior tests.
 
 `npm run build` generates the frame, exact CSP hashes, example catalog, standalone `dist/preview.html` and legacy-only `dist/widget.html`. The three runtime TypeScript files in `dist/` are included for installation. Rebuild after editing the sources. Installing changed dependencies and applying the plugin are separate operator steps; reload after applying to pick up new CSP hashes. A local source points directly at the working folder, so do not assume editing it isolates changes from a running Pi.
 
@@ -183,6 +216,17 @@ For Markdown prose inside legacy `ui` fences, use `Text("**Bold**")`. Old `Markd
 Pi's `AnswerFoot` slot preserves the built-in controls and places cards beside matched Markdown snippets. In answers with more than six interactive blocks, legacy views open on demand while verified native decisions stay available. Streaming, unmatched, ambiguous and malformed blocks retain their source. A second plugin replacing this slot may conflict. Pele diagrams use ordinary `mermaid` fences. Native delivery requires an exact conversation match, an unambiguous composer and Pi's send capability.
 
 The opaque `allow-scripts` legacy frame gets only the compiled renderer and stylesheet approved by hash. It can report size and offer text, not submit native replies, read drafts or access source capabilities. Links, clipboard and adding a legacy offer require a separate action outside the frame.
+
+### Focused browser regression
+
+For an isolated browser regression, build once, then run just the matching case:
+
+```sh
+npm run build
+PI_ROAM_BROWSER_TESTS=1 CHROMIUM_BIN=/usr/bin/chromium node tests/pi-browser.mjs --case long-answers
+```
+
+Choose `long-answers` for keyboard and touch disclosure, or `device-workflow` for device handoff. Both run the same assertions as the full suite in a fresh temporary Pi. Run the full browser command for final verification; the focused run is not a substitute.
 
 ## Credits
 

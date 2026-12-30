@@ -101,7 +101,7 @@ export async function longAnswers({ t, pi, client, wait, scoped }) {
 	await wait(`${frame}?.checkVisibility() && ${frame}.getBoundingClientRect().height > 0`);
 	assert.equal(await b.evaluate(`${article}.querySelectorAll('iframe').length`), 1);
 	assert.equal(
-		await b.evaluate(`[...${article}.querySelectorAll('button')].filter(e=>e.innerText.trim()==='Submit').length`),
+		await b.evaluate(`[...${article}.querySelectorAll('button')].filter(e=>e.innerText.trim()==='Send reply').length`),
 		1,
 	);
 	// Capture the browser clipboard boundary without touching the machine's clipboard.
@@ -121,8 +121,8 @@ export async function longAnswers({ t, pi, client, wait, scoped }) {
 	const submit = async (title) => {
 		const dialog = `document.querySelector('dialog[aria-label="${title}"]')`;
 		await b.evaluate(`${dialog}.scrollIntoView({block:'end'})`);
-		await wait(`[...${dialog}.querySelectorAll('button')].some(e=>e.innerText.trim()==='Submit' && !e.disabled)`);
-		await scoped(title, "Submit");
+		await wait(`[...${dialog}.querySelectorAll('button')].some(e=>e.innerText.trim()==='Send reply' && !e.disabled)`);
+		await scoped(title, "Send reply");
 		await wait(`${dialog}?.innerText.includes('Submitted to Pi')`);
 	};
 	await submit("Long comparison");

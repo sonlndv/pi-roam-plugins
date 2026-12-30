@@ -41,6 +41,14 @@
 .review a {
 	color: var(--semantic-color-text-link);
 }
+@media (any-pointer: coarse), (width < 48rem) {
+	/* Grow the clickable label, keeping the checkbox beside the first line. */
+	.toggle {
+		min-block-size: 44px;
+		box-sizing: border-box;
+		padding-block: max(0px, (44px - var(--semantic-dimension-size-small)) / 2);
+	}
+}
 .actions {
 	display: flex;
 	flex-wrap: wrap;

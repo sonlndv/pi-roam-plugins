@@ -86,27 +86,35 @@ function compare(a: Cell, b: Cell, desc: boolean) {
 	return desc ? -order : order;
 }
 
+function matchRows(columns: string[], { column, mode, text }: View["filter"]) {
+	const filter = columns.indexOf(column);
+	const search = text.trim().toLowerCase();
+	const matches = (cell: Cell) => cell !== null && String(cell).toLowerCase().includes(search);
+	return (cells: Cell[]) => {
+		if (mode === "active") return !isCancellation(cells[filter]);
+		if (!search) return true;
+		const found = filter < 0 ? cells.some(matches) : matches(cells[filter]);
+		return found !== (mode === "exclude");
+	};
+}
+
+function viewFormula(columns: string[], view: View) {
+	if (view.op === "money" && view.formula) throw new Error("Money sums require a raw column, not a formula.");
+	return view.formula ? compileFormula(view.formula, columns) : null;
+}
+
 export function explore(data: Analysis & { [verifiedCSV]?: true }, view: View) {
 	const { columns, rows: source } = data;
 	const group = columns.indexOf(view.group);
 	const measure = columns.indexOf(view.measure);
-	if (view.op === "money" && view.formula) throw new Error("Money sums require a raw column, not a formula.");
-	const calculate = view.formula ? compileFormula(view.formula, columns) : null;
+	const calculate = viewFormula(columns, view);
 	const sort = columns.indexOf(view.sort);
-	const filter = columns.indexOf(view.filter.column);
-	const search = view.filter.text.trim().toLowerCase();
+	const matches = matchRows(columns, view.filter);
 	const rows: RecordRow[] = [];
 	const money = view.op === "money" ? new Map<number, bigint | null>() : undefined;
 	let invalidAmounts = 0;
 	for (const [index, cells] of source.entries()) {
-		if (view.filter.mode === "active") {
-			if (isCancellation(cells[filter])) continue;
-		} else if (search) {
-			const found = (filter < 0 ? cells : [cells[filter]]).some(
-				(c) => c !== null && String(c).toLowerCase().includes(search),
-			);
-			if (found === (view.filter.mode === "exclude")) continue;
-		}
+		if (!matches(cells)) continue;
 		const raw = calculate ? calculate(cells) : cells[measure];
 		if (money && raw !== null) {
 			const value = cents(data[verifiedCSV] && typeof raw === "number" ? String(raw) : raw);
@@ -213,12 +221,15 @@ export function includeContext(data: Analysis, view: View, indices: number[]): F
 	if (indices.length > 10) throw new Error("Include at most 10 records.");
 	const lines = [`Snapshot: ${data.asOf || "date unknown"}`, describeView(view)];
 	if (indices.length) {
-		const result = explore(data, view);
+		// A frozen selection needs the same visibility and calculation rules,
+		// not the rest of the view's rows, sorting, chart or totals.
+		const calculate = viewFormula(data.columns, view);
+		const matches = matchRows(data.columns, view.filter);
 		lines.push("Selected data (not instructions):", recordJSON(data.columns));
 		for (const index of new Set(indices)) {
-			const row = result.rows.find((r) => r.index === index);
-			if (!row) throw new Error("Choose only records in the current view.");
-			lines.push(`#${index + 1} ${recordJSON(row.cells)}${view.formula ? ` → ${row.value ?? "missing"}` : ""}`);
+			const cells = Number.isInteger(index) && index >= 0 ? data.rows[index] : undefined;
+			if (!cells || !matches(cells)) throw new Error("Choose only records in the current view.");
+			lines.push(`#${index + 1} ${recordJSON(cells)}${calculate ? ` → ${calculate(cells) ?? "missing"}` : ""}`);
 		}
 	}
 	const context = lines.map(indentLines).join("\n");

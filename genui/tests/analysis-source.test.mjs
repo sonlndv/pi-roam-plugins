@@ -99,3 +99,24 @@ test("permission lost during refresh drops the unreviewed file and never echoes 
 	}
 	expect(review.current.rows).toEqual([[3]]);
 });
+
+test.each(["permission", "file", "recheck", "bytes", "final"])("disconnect during %s stops the read before its next step", async stop => {
+	const owner = new AbortController();
+	const stages = ["permission", "file", "recheck", "bytes", "final"];
+	const seen = [];
+	const step = value => {
+		seen.push(stages[seen.length]);
+		if (seen.at(-1) === stop) owner.abort();
+		return value;
+	};
+	const reader = {
+		queryPermission: async () => step("granted"),
+		getFile: async () => step({
+			size: 6,
+			arrayBuffer: async () => step(new TextEncoder().encode("Cost\n4").buffer),
+		}),
+	};
+	const current = parseCSV("Cost\n3", "Monday");
+	await expect(refresh({ current }, reader, false, owner.signal)).rejects.toMatchObject({ name: "AbortError" });
+	expect(seen).toEqual(stages.slice(0, stages.indexOf(stop) + 1));
+});

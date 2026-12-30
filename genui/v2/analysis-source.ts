@@ -103,9 +103,11 @@ function queryNumber(_key: string, value: unknown, context?: { source?: string }
 	return token === printed || decimalKey(token) === decimalKey(printed) ? value : token;
 }
 
-export async function upload(file: Blob) {
+export async function upload(file: Blob, signal?: AbortSignal) {
+	signal?.throwIfAborted();
 	if (file.size > maxBytes) throw new Error("Select a CSV or query export up to 1 MiB.");
 	const bytes = await file.arrayBuffer();
+	signal?.throwIfAborted();
 	const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
 	// A refreshable query *result*, never a query plan or connection string.
 	// The producing system, not this plugin, owns authorization and refresh.
@@ -125,29 +127,38 @@ export async function upload(file: Blob) {
 // and parser diagnostics can contain local paths, column names or raw data.
 export class SourceProblem extends Error {}
 
-export async function readAuthorized(file: Reader) {
+export async function readAuthorized(file: Reader, signal?: AbortSignal) {
 	async function check() {
-		if ((await file.queryPermission({ mode: "read" })) !== "granted")
+		signal?.throwIfAborted();
+		const permission = await file.queryPermission({ mode: "read" });
+		signal?.throwIfAborted();
+		if (permission !== "granted")
 			throw new SourceProblem("Read permission lost. Select the file again.");
 	}
 	try {
 		await check();
+		signal?.throwIfAborted();
 		const blob = await file.getFile();
 		await check();
-		const data = await upload(blob);
+		const data = await upload(blob, signal);
 		await check();
 		return data;
 	} catch (error) {
+		signal?.throwIfAborted();
 		if (error instanceof SourceProblem) throw error;
 		throw new SourceProblem("Cannot read this file. Check access and the CSV or query export format.");
 	}
 }
 
-export async function refresh({ current }: Review, file: Reader | undefined, paused: boolean): Promise<Review> {
+export function sameSource(current: Analysis, next: Analysis) {
+	return next.source === current.source && JSON.stringify(next.columns) === JSON.stringify(current.columns);
+}
+
+export async function refresh({ current }: Review, file: Reader | undefined, paused: boolean, signal?: AbortSignal): Promise<Review> {
 	if (!file) throw new Error("A snapshot cannot refresh.");
-	const next = await readAuthorized(file);
-	if (next.source !== current.source || JSON.stringify(next.columns) !== JSON.stringify(current.columns))
-		return { current, pending: next };
+	const next = await readAuthorized(file, signal);
+	signal?.throwIfAborted();
+	if (!sameSource(current, next)) return { current, pending: next };
 	if (!paused) return { current: next };
 	return JSON.stringify(next.rows) === JSON.stringify(current.rows) ? { current } : { current, pending: next };
 }

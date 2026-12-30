@@ -1,4 +1,5 @@
-.matrix {
+.matrix,
+.chart {
 	container-type: inline-size;
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
@@ -13,13 +14,13 @@
 .difference strong {
 	grid-column: 1 / -1;
 }
-.matrix summary {
+:is(.matrix, .chart) summary {
 	box-sizing: border-box;
 	min-block-size: 44px;
 	padding-block: var(--semantic-dimension-space-gap-medium);
 	border-block-start: 1px solid var(--semantic-color-border-secondary);
 }
-.matrix :focus-visible {
+:is(.matrix, .chart) :focus-visible {
 	outline: 2px solid currentColor;
 	outline-offset: 2px;
 }
@@ -33,10 +34,8 @@
 	font: inherit;
 	color: inherit;
 }
-.matrix .scroll table :is(th, td) {
+:is(.matrix, .chart) .scroll table :is(th, td) {
 	box-sizing: border-box;
-	min-inline-size: 7em;
-	max-inline-size: 15em;
 	padding: var(--semantic-dimension-space-gap-small);
 	border-block-end: 1px solid var(--semantic-color-border-secondary);
 	text-align: start;
@@ -44,9 +43,23 @@
 	overflow-wrap: anywhere;
 	white-space: normal;
 }
-.scroll th {
+.chart .scroll table :is(th, td) {
+	padding-inline: min(2cqi, var(--semantic-dimension-space-gap-small));
+}
+.chart .scroll table td {
+	min-inline-size: min(3ch, 35cqi);
+	text-align: end;
+}
+.matrix .scroll table :is(th, td) {
+	min-inline-size: min(7em, 100cqi);
+	max-inline-size: min(15em, 56cqi);
+}
+.matrix .scroll th {
 	position: sticky;
 	background: var(--semantic-color-background-surface);
+}
+.scroll:not([data-pin-heading]) thead th {
+	position: static;
 }
 .scroll thead th {
 	inset-block-start: 0;
@@ -61,4 +74,29 @@
 }
 .matrix .scroll thead th:first-child {
 	z-index: 2;
+}
+.cellContext {
+	display: none;
+	font: var(--semantic-typography-ui-secondary);
+	color: var(--semantic-color-text-secondary);
+}
+.scroll:not([data-pin-heading]) .cellContext {
+	display: block;
+}
+/* When sticky headers would cover the data, let them pan and repeat
+   both labels visually. Native table headers still serve screen readers. */
+@container (inline-size < 14em) {
+	.cellContext {
+		display: block;
+	}
+	.matrix .scroll table :is(th, td) {
+		max-inline-size: min(15em, 100cqi);
+	}
+	.matrix .scroll th {
+		position: static;
+	}
+	.matrix .scroll th:first-child {
+		min-inline-size: min(8em, 100cqi);
+		max-inline-size: min(12em, 100cqi);
+	}
 }

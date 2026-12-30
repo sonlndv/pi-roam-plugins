@@ -179,7 +179,7 @@ export async function legacyHandoff({ t, pi, client, context }) {
 			assert.equal(await frame.getByText("Submitted", { exact: true }).count(), 0);
 			const expected = standalone ? text : "Lessons\nQ1: Yes\n" + text;
 			async function checkReview() {
-				await button(panel, standalone ? "Edit & submit" : "Review reply").click();
+				await button(panel, standalone ? "Edit reply" : "Review reply").click();
 				assert.equal(await panel.getByLabel("Reply to Pi", { exact: true }).inputValue(), expected);
 				await panel.getByText("Saving…").waitFor({ state: "hidden" });
 			}
@@ -192,7 +192,7 @@ export async function legacyHandoff({ t, pi, client, context }) {
 			assert.ok(messages.includes("show:kind,source,theme"));
 			assert.ok(messages.every((message) => message === "show:kind,source,theme" || message === "theme:kind,theme"));
 			assert.deepEqual(await replies(), sent);
-			await button(panel, "Submit").click();
+			await button(panel, "Send reply").click();
 			await page.getByText(standalone ? "Received total." : "Received choice.", { exact: true }).waitFor();
 			sent.push(expected);
 			assert.deepEqual(await replies(), sent);
@@ -215,12 +215,12 @@ export async function legacyHandoff({ t, pi, client, context }) {
 		await page.getByRole("region", { name: "Card offer" }).waitFor({ state: "hidden" });
 		await panel.getByText("Saving…").waitFor({ state: "hidden" });
 		await panel.getByRole("radio", { name: "No", exact: true }).click();
-		await panel.getByText("1 answered", { exact: true }).waitFor();
+		await panel.getByText("1 selected", { exact: true }).waitFor();
 		await button(panel, "Review reply").click();
 		const expected = "Printing\nQ1: No\nCost $25";
 		assert.equal(await panel.getByLabel("Reply to Pi", { exact: true }).inputValue(), expected);
 		assert.deepEqual(await replies(), sent);
-		await button(panel, "Submit").click();
+		await button(panel, "Send reply").click();
 		await page.getByText("Received price.", { exact: true }).waitFor();
 		assert.deepEqual(await replies(), [...sent, expected]);
 		assert.equal(await composer.innerText(), before);
@@ -232,7 +232,7 @@ export async function legacyHandoff({ t, pi, client, context }) {
 		await button(page, "Add to reply").click();
 		await idle.getByText("Estimate $25", { exact: true }).waitFor();
 		assert.equal(await idle.getByLabel("Reply preview").innerText(), "Estimate $25");
-		await button(idle, "Submit").click();
+		await button(idle, "Send reply").click();
 		await page.getByText("Received estimate only.", { exact: true }).waitFor();
 		assert.deepEqual(await replies(), [...sent, expected, "Estimate $25"]);
 		assert.equal(await composer.innerText(), before);

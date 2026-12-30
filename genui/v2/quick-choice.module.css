@@ -21,3 +21,12 @@
 	max-inline-size: 100%;
 	white-space: normal;
 }
+@media (any-pointer: coarse) {
+	.quick {
+		gap: var(--semantic-dimension-space-gap-x-small);
+		padding-block: var(--semantic-dimension-space-gap-x-small);
+	}
+	.actions button {
+		min-block-size: 44px;
+	}
+}

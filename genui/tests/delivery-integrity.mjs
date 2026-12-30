@@ -54,15 +54,15 @@ export async function deliveryIntegrity({ b, wait, scoped, typeNote, entries, t,
 		.filter((text) => text?.includes("Lesson plans"));
 	const [original] = await replies();
 	await click("Revise");
-	await wait(`${card}?.innerText.includes('Submit revision') && !${card}.hasAttribute('data-draft-unsynced')`);
+	await wait(`${card}?.innerText.includes('Send revised reply') && !${card}.hasAttribute('data-draft-unsynced')`);
 	const prior = `${card}.querySelector('details[aria-label="Previous submission"]')`;
 	assert.equal(await b.evaluate(`${prior}?.querySelector('pre')?.textContent`), original);
-	const review = (await b.evaluate(`${card}.innerText.includes('Review reply')`)) ? "Review reply" : "Edit & submit";
+	const review = (await b.evaluate(`${card}.innerText.includes('Review reply')`)) ? "Review reply" : "Edit reply";
 	await click(review);
 	await typeNote("Reply to Pi", " Check again", 'dialog[aria-label="Lesson plans"] ');
 	await click("Decide later");
 	await wait(`${card}.innerText.includes('Regenerate reply') && !${card}.hasAttribute('data-draft-unsynced')`);
-	const submit = `[...${card}.querySelectorAll('button')].find(el=>el.textContent.trim()==='Submit revision')`;
+	const submit = `[...${card}.querySelectorAll('button')].find(el=>el.textContent.trim()==='Send revised reply')`;
 	assert.ok(await b.evaluate(`${submit}.disabled`));
 	await click("Regenerate reply");
 	await wait(`!${submit}.disabled`);
@@ -131,6 +131,10 @@ export async function earlierReplies({ b, client, addr, wait, replies, scoped })
 	assert.equal(await b.evaluate(`${pending}.querySelector('[aria-label="Reply preview"]').textContent`), reserved);
 	assert.deepEqual(await replies(), before);
 	await scoped("Older tuition", "Retry");
+	// Reload may restore a reading position far above the virtualized transcript's tail.
+	// Follow the reply after the older card has collapsed to its receipt.
+	await wait(`${pending}?.innerText.includes('Submitted to Pi')`);
+	await b.call("Input.dispatchMouseEvent", { type: "mouseWheel", x: 180, y: 350, deltaX: 0, deltaY: 8000 });
 	await wait(`document.body.innerText.includes('Retry received.')`);
 	assert.deepEqual(await replies(), [...before, "Older tuition\nQ1: Pass"]);
 	console.log("Verified isolated older receipt, private draft and explicit retry after sole chart loss.");

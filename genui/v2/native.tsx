@@ -1,8 +1,7 @@
 import { AgentConversation } from "@earendil-works/pi-roam/v1/sessions";
 import { useAction, useHeld } from "@earendil-works/pi-roam/v1/web";
 import type { ComposerButtonProps } from "@earendil-works/pi-roam/v1/web/transcript";
-import { deferrals, questionDraft } from "./decision.ts";
-import { quickQuestion } from "./quick.ts";
+import { inlineDecision, quickQuestion } from "./quick.ts";
 import { QuickChoice } from "./quick-choice.tsx";
 import { Component, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { cardReply, offersKey, type Collect } from "./legacy.ts";
@@ -150,7 +149,10 @@ export function Connected({
 }: Pick<Location, "snippet" | "composers" | "receiver" | "interactiveCount"> & { spec: RoundSpec; target: Target; recordKey: string; snippets?: HTMLElement[] }) {
 	const draft = usePrivateState(recordKey);
 	const views = usePrivateState("v2:views");
-	const round = useMemo(() => readRound(draft.value), [draft.value]);
+	const local = useMemo(() => readRound(draft.value), [draft.value]);
+	const newer = useMemo(() => draft.newer ? readRound(draft.newer) : undefined, [draft.newer]);
+	const lockedRecord = newer?.pending || newer?.sent ? newer : undefined;
+	const round = lockedRecord ?? local;
 	const library = useMemo(() => (views.value === null ? {} : readFields(JSON.parse(views.value))), [views.value]);
 	const feed = useHeld(AgentConversation, target, round.sent ? VIEW : NONE);
 	const sender = feed.kind === "ready" ? feed.held.can.send : undefined;
@@ -158,6 +160,7 @@ export function Connected({
 	const [fault, report] = useState("");
 	const sending = useRef(false);
 	const focusOnResult = useRef(false);
+	const focusDraft = useRef(false);
 	const focusReply = useCallback(() => {
 		const requested = focusOnResult.current;
 		focusOnResult.current = false;
@@ -212,9 +215,12 @@ export function Connected({
 
 	const standalone = interactiveCount === 1;
 	async function submit(choice?: string, trigger?: HTMLElement) {
-		if (sending.current || !sender || draft.status) return;
+		if (sending.current || !sender || draft.status || lockedRecord) return;
 		sending.current = true;
 		focusOnResult.current = trigger === document.activeElement;
+		// Reservation can reach the panel after delivery fails. Keep its focus
+		// request alive for Retry, not for a rejected preflight or future sync.
+		let reserved = !!round.pending;
 		report("");
 		try {
 			const result = await run((ctx) =>
@@ -224,27 +230,24 @@ export function Connected({
 					draft.value,
 					draft.committer(),
 					async (args) => {
+						reserved = true;
 						await sender.submit(args, ctx);
 					},
 					choice === undefined ? undefined : { choice, standalone },
 				),
 			);
-			if (result.kind === "failed") report(result.error);
+			if (result.kind === "failed") {
+				if (!reserved) focusOnResult.current = false;
+				report(result.error);
+			}
 		} catch (error) {
+			if (!reserved) focusOnResult.current = false;
 			report(error instanceof Error ? error.message : "Could not confirm delivery.");
 		} finally {
 			sending.current = false;
 		}
 	}
 	const quick = quickQuestion(spec, round, standalone);
-	// Presentation does not grant one-tap sending. A stand-alone discussion
-	// still requires explicit selection and submit, but never a Round toolbar.
-	const inline = standalone && spec.kind === "decision" && spec.questions.length === 1;
-	function startDraft(choice?: string) {
-		if (!quick || sending.current || pending || draft.status) return;
-		const { choiceKey, noteKey } = questionDraft(quick.question, round.fields);
-		draft.save(JSON.stringify({ ...round, fields: choice === undefined ? { [noteKey]: "" } : { [choiceKey]: choice } }));
-	}
 	if (quick)
 		return (
 			<>
@@ -253,8 +256,11 @@ export function Connected({
 					send={submit}
 					busy={pending}
 					status={draft.status || (sender ? "" : "Waiting for permission to send to Pi.")}
-					addNote={() => startDraft()}
-					defer={() => startDraft(deferrals[0])}
+					startDraft={(fields) => {
+						if (sending.current || pending || draft.status) return;
+						focusDraft.current = true;
+						draft.save(JSON.stringify({ ...round, fields }));
+					}}
 				/>
 				{fault && <span role="alert">{fault}</span>}
 			</>
@@ -268,14 +274,20 @@ export function Connected({
 		<>
 			<Panel
 				spec={spec}
-				inline={inline}
+				inline={!!inlineDecision(spec, standalone)}
 				focusReply={focusReply}
+				focusDraft={focusDraft}
+				notices={<>
+					{analysis && views.status && <span role="status">Views: {views.status}</span>}
+					{fault && <span role="alert">{fault}</span>}
+				</>}
 				round={round}
 				library={library}
 				queued={queued}
 				busy={pending}
 				submit={(trigger) => submit(undefined, trigger)}
-				status={draft.status}
+				status={lockedRecord ? "Not synced: another device has a newer reply. Copy your edits before reloading." : draft.status}
+				recovery={lockedRecord ? local : undefined}
 				unavailable={sender ? undefined : "Waiting for permission to send to Pi."}
 				unsynced={draft.unsynced}
 				flush={draft.flush}
@@ -290,8 +302,6 @@ export function Connected({
 					views.save(JSON.stringify(next));
 				}}
 			/>
-			{analysis && views.status && <span role="status">Views: {views.status}</span>}
-			{fault && <span role="alert">{fault}</span>}
 		</>
 	);
 }

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRe
 import { watchTheme } from "../theme.ts";
 import { chartStatus } from "./evidence.ts";
 import type { EvidenceChart, RoundSpec, Spec } from "./types.ts";
-import styles from "./analysis.module.css";
+import styles from "./matrix.module.css";
 
 // The editor, preview and delivery must see the same failures. Keep this
 // device's renderer state out of the synced draft and the authoring schema.
@@ -64,7 +64,7 @@ export function Chart({ chart }: { chart: EvidenceChart }) {
 		}
 	}, [chart, points, report]);
 	return (
-		<section aria-label={title} className={styles.stack}>
+		<section aria-label={title} className={styles.chart}>
 			<strong>{title} · Illustrative</strong>
 			{problem ? (
 				<span role="alert">Chart unavailable. {problem} {supported && "The table shows the same values."}</span>
@@ -76,7 +76,7 @@ export function Chart({ chart }: { chart: EvidenceChart }) {
 				</details>
 			)}
 			{table && (
-				<div className={styles.scroll}>
+				<div className={styles.scroll} role="region" aria-label={`Chart values: ${title}`} tabIndex={0}>
 					<table aria-label={title}>
 						<tbody>
 							{points.map(({ label, value }, i) => (

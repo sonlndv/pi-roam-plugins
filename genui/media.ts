@@ -12,7 +12,9 @@ const labelFields = {
 export const MediaSpec = obj({ ...labelFields, path: TypedPath });
 export const MediaReference = str({ pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$" });
 const ProjectMediaSpec = obj({ ...labelFields, projectRef: MediaReference });
-const PreviewSpec = union([MediaSpec, ProjectMediaSpec]);
+export const MediaRequest = obj(labelFields);
+const RequestMediaSpec = obj({ ...labelFields, requestRef: MediaReference });
+const PreviewSpec = union([MediaSpec, ProjectMediaSpec, RequestMediaSpec]);
 export type PreviewSpec = Static<typeof PreviewSpec>;
 export const maxMediaPerAnswer = 4;
 const images = /\.(?:png|jpe?g|webp|gif|avif|bmp)$/i;
@@ -28,6 +30,8 @@ export function readMedia(source: string): PreviewSpec {
 	const spec = JSON.parse(source) as PreviewSpec;
 	const invalid = checkValue(PreviewSpec, spec);
 	if (invalid) throw new Error(invalid);
+	if ("requestRef" in spec && /[/\\]/.test(spec.label + (spec.caption ?? "")))
+		throw new Error("Describe the requested media without a path or URL.");
 	if (!spec.label.trim() || ("path" in spec && !validMediaPath(spec.path, spec.kind)))
 		throw new Error("Use a supported media file and a readable label.");
 	return spec;

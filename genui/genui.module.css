@@ -1,6 +1,13 @@
 .replaced { display: none !important; }
 .card { min-inline-size: 0; margin-block: var(--semantic-dimension-space-gap-small); }
 .card iframe { display: block; inline-size: 100%; border: none; }
+@media (any-pointer: coarse) {
+	.card .actions > :is(button, a) {
+		min-inline-size: 44px;
+		min-block-size: 44px;
+		align-content: center;
+	}
+}
 .gallery {
 	min-block-size: 0;
 	block-size: 100%;
@@ -32,4 +39,30 @@
 	font: var(--semantic-typography-ui-secondary);
 }
 
-.picker { flex: 1; min-inline-size: 8em; }
+.picker { flex: 1 1 12em; min-inline-size: 0; }
+.picker button,
+.exampleList [role="option"],
+.source button {
+	max-inline-size: 100%;
+	block-size: auto;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+.capability, .source {
+	margin-block: var(--semantic-dimension-space-gap-small);
+	font: var(--semantic-typography-ui-secondary);
+}
+.capability { color: var(--semantic-color-text-secondary); }
+.source summary {
+	padding-block: var(--semantic-dimension-space-gap-small);
+	cursor: pointer;
+}
+.source .actions { margin-block-start: var(--semantic-dimension-space-gap-small); }
+@media (any-pointer: coarse) {
+	.gallery > .actions button,
+	.exampleList [role="option"],
+	.source :is(button, summary) {
+		box-sizing: border-box;
+		min-block-size: 44px;
+	}
+}

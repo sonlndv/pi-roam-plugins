@@ -2,6 +2,7 @@ import { Button, Stack, Text } from "@earendil-works/elanor-react";
 import type { RequestFormProps } from "@earendil-works/pi-roam/v1/web";
 import { useRef } from "react";
 import type { Action, ApprovalAnswer } from "./approval.ts";
+import approval from "./approval.module.css";
 import styles from "./decision.module.css";
 
 export function ApprovalForm(form: RequestFormProps<Action, ApprovalAnswer>) {
@@ -28,7 +29,7 @@ export function ApprovalForm(form: RequestFormProps<Action, ApprovalAnswer>) {
 				<Text>Applies to this action only. Rejection, deferral and discussion do not run the action.</Text>
 			</div>
 			{form.failed && <span role="alert">Pi could not confirm the response. Check the request before trying again.</span>}
-			<div className={styles.row}>
+			<div className={`${styles.row} ${approval.actions}`}>
 				<Button disabled={form.pending} onClick={() => void respond("approve")}>Approve &amp; proceed</Button>
 				<Button hierarchy="secondary" disabled={form.pending} onClick={() => void respond("reject")}>Reject</Button>
 				<Button hierarchy="tertiary" disabled={form.pending} onClick={() => void respond("defer")}>Decide later</Button>

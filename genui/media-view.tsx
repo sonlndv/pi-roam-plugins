@@ -8,11 +8,14 @@ import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
 import type { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { InlineUploads, ProjectMedia, readMedia, type PreviewSpec } from "./media.ts";
+import { MediaRequestReader } from "./media-request.tsx";
+import { mediaAddress } from "./media-url.ts";
 import { sessionOf, type Target } from "./v2/target.ts";
 import styles from "./media.module.css";
 import cardStyles from "./genui.module.css";
 
 const none = [] as const;
+const unavailable = "Inline preview unavailable. Check access to the original file.";
 
 export function MediaView({ source, snippet }: { source: string; snippet: HTMLElement }) {
 	let spec: PreviewSpec;
@@ -43,8 +46,9 @@ function Preview({ spec, target, snippet }: { spec: PreviewSpec; target: Target;
 	return (
 		<figure ref={root} className={styles.preview} data-genui-media={spec.kind}>
 			<figcaption>{spec.caption || spec.label}</figcaption>
-			{machine && near ? <Reader key={where.kind === "ready" ? JSON.stringify(where.chosen) : machine} {...{ spec, target, machine }} />
-				: <small>{where.kind === "loading" || machine ? `Loading ${spec.kind}…` : "Inline preview unavailable on this machine."}</small>}
+			{machine && near ? <Reader key={JSON.stringify([target, where.kind === "ready" && where.chosen, spec.kind])} {...{ spec, target, machine }} />
+				: where.kind === "loading" || machine ? <Pending spec={spec} loading />
+				: <small role="status">Inline preview unavailable on this machine.</small>}
 		</figure>
 	);
 }
@@ -53,6 +57,7 @@ type ProjectSpec = Extract<PreviewSpec, { projectRef: string }>;
 type UploadSpec = Extract<PreviewSpec, { path: string }>;
 type ReaderProps<S = PreviewSpec> = { spec: S; target: Target; machine: MachineId };
 function Reader({ spec, target, machine }: ReaderProps) {
+	if ("requestRef" in spec) return <MediaRequestReader key={spec.requestRef} {...{ spec, target, machine }} />;
 	return "projectRef" in spec
 		? <ProjectReader key={spec.projectRef} {...{ spec, target, machine }} />
 		: <UploadReader key={spec.path} {...{ spec, target, machine }} />;
@@ -79,43 +84,90 @@ function ProjectReader({ spec, target, machine }: ReaderProps<ProjectSpec>) {
 }
 
 function Pending({ spec, loading }: { spec: PreviewSpec; loading: boolean }) {
-	return <small>{loading ? `Loading ${spec.kind}…` : "Inline preview unavailable."}</small>;
+	return <small className={loading ? styles.loading : undefined} role="status">{loading ? `Loading ${spec.kind}…` : unavailable}</small>;
 }
 
+type Display =
+	| { phase: "loading" | "checking" | "unavailable" }
+	| { phase: "fetching" | "ready"; path: string; url: string }
+	| { phase: "undisplayable"; path: string };
+
 function Authorized({ spec, machine, resolve, files }: { spec: PreviewSpec; machine: MachineId; resolve: (ctx: Context) => Promise<string>; files: PlainAccess<typeof Files> }) {
-	const { overlap } = useAction(files);
+	const { overlap, pending } = useAction(files);
 	const side = useSessionSide();
-	const [resolved, setResolved] = useState<{ path: string; url: string }>();
-	const [failed, setFailed] = useState(false);
+	const [display, show] = useState<Display>({ phase: "loading" });
 	const [attempt, retry] = useState(0);
-	useEffect(() => {
-		let live = true;
+	const request = useRef(0);
+	const refocus = useRef(false);
+	const button = useRef<HTMLButtonElement>(null);
+	const video = useRef<HTMLVideoElement>(null);
+	const loading = display.phase === "loading" || display.phase === "fetching" || display.phase === "checking";
+	useLayoutEffect(() => {
+		if (!refocus.current || loading) return;
+		refocus.current = false;
+		if (document.activeElement === document.body) (button.current ?? video.current)?.focus();
+	}, [loading]);
+	useLayoutEffect(() => {
+		const current = ++request.current;
+		show({ phase: "loading" });
 		void overlap(async (ctx) => {
 			const path = await resolve(ctx);
-			if (!live) return;
+			if (current !== request.current) return;
 			const { url } = await files.download({ path, lasts: "day" }, ctx);
-			const address = new URL(url, window.location.href);
-			if (address.origin !== window.location.origin || !/^https?:$/.test(address.protocol)) throw new Error("Expected a Pi file address.");
-			return { path, url: address.href };
-		}).then((result) => {
-			if (!live) return;
-			if (result.kind === "done" && result.value) setResolved(result.value);
-			else setFailed(true);
+			return { path, url: mediaAddress(url) };
+		}).then(result => {
+			if (current !== request.current) return;
+			show(result.kind === "done" && result.value ? { phase: "fetching", ...result.value } : { phase: "unavailable" });
 		});
-		return () => { live = false; };
+		return () => { request.current++; };
 	}, [attempt, overlap, files, resolve]);
-	const open = resolved && side ? () => side.open(FilePane, { machine, path: resolved.path }, { pending: true, focus: true }) : undefined;
+
+	async function recheck(path: string, action: "error" | "open") {
+		const current = ++request.current;
+		if (action === "error") show({ phase: "checking" });
+		const result = await overlap(async ctx => {
+			if (await resolve(ctx) !== path || current !== request.current) return false;
+			const file = await files.info({ path }, ctx);
+			return file.path === path && file.kind === "file";
+		});
+		if (current !== request.current) return;
+		if (result.kind !== "done" || !result.value) show({ phase: "unavailable" });
+		else if (action === "error") show({ phase: "undisplayable", path });
+		else side?.open(FilePane, { machine, path }, { pending: true, focus: true });
+	}
+
+	const open = side && "path" in display ? () => void recheck(display.path, "open") : undefined;
+	const failed = display.phase === "undisplayable" || display.phase === "unavailable";
+	let content;
+	if ("url" in display) {
+		const loaded = () => show(current => current === display ? { ...display, phase: "ready" } : current);
+		const onError = () => void recheck(display.path, "error");
+		if (spec.kind === "image") {
+			const image = <img alt={spec.label} src={display.url} loading="lazy" decoding="async" onLoad={loaded} onError={onError} />;
+			content = open ? (
+				<button ref={button} className={styles.pictureButton} onClick={open} aria-label={`Open ${spec.label} in file viewer`}>
+					{image}
+				</button>
+			) : image;
+		} else {
+			content = <video ref={video} aria-label={spec.label} src={display.url} controls playsInline preload="metadata" onLoadedMetadata={loaded} onError={onError} />;
+		}
+	} else if (failed) {
+		const message = spec.kind === "image" ? "This browser could not display the image." : "This browser could not play the video.";
+		content = <small role="status">{display.phase === "undisplayable" ? message : unavailable}</small>;
+	}
 	return (
 		<>
-			{failed ? <small role="status">Inline preview unavailable.</small> : !resolved ? <small>Loading {spec.kind}…</small>
-				: spec.kind === "image" ? (
-					open ? <button className={styles.pictureButton} onClick={open} aria-label={`Open ${spec.label} in file viewer`}>
-						<img alt={spec.label} src={resolved.url} loading="lazy" decoding="async" onError={() => setFailed(true)} />
-					</button> : <img alt={spec.label} src={resolved.url} loading="lazy" decoding="async" onError={() => setFailed(true)} />
-				) : <video aria-label={spec.label} src={resolved.url} controls playsInline preload="metadata" onError={() => setFailed(true)} />}
-			{(open || failed) && <div className={styles.actions}>
-				{open && (spec.kind === "video" || failed) && <Button hierarchy="tertiary" density="compact" onClick={open}>Open in file viewer</Button>}
-				{failed && <Button hierarchy="tertiary" density="compact" onClick={() => { setFailed(false); setResolved(undefined); retry(attempt + 1); }}>Retry preview</Button>}
+			{loading && <small className={styles.loading} role="status">
+				{display.phase === "checking" ? "Checking file access…" : `Loading ${spec.kind}…`}
+			</small>}
+			{content}
+			{(failed || (spec.kind === "video" && open)) && <div className={styles.actions}>
+				{open && <Button hierarchy="tertiary" density="compact" disabled={pending} onClick={open}>Open in file viewer</Button>}
+				{failed && <Button ref={button} hierarchy="tertiary" density="compact" onClick={event => {
+					refocus.current = event.detail === 0;
+					retry(attempt + 1);
+				}}>Retry preview</Button>}
 			</div>}
 		</>
 	);

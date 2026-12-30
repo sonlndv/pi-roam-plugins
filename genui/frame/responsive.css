@@ -1,0 +1,65 @@
+/* Paseo's label/summary rows use non-shrinking React Native flex items.
+   Wrap the pair, not the contents of horizontal charts and tables. */
+.legacy [style*="justify-content: space-between"] {
+  flex-wrap: wrap;
+}
+
+.legacy [style*="justify-content: space-between"] > *,
+.legacy button {
+  max-inline-size: 100%;
+}
+
+/* React Native Web rows don't shrink their fields by default. At the
+   compact width let actions wrap and long labels use another line.
+   Leave horizontal scrolling to tables, charts and code. */
+.legacy {
+  container-type: inline-size;
+}
+@container (inline-size < 20em) {
+  .legacy :is([role="button"], input, textarea, select, [dir="auto"]) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+  .legacy div:has(> :is(button, [role="button"], input, [tabindex="0"])) {
+    flex-wrap: wrap;
+  }
+  .legacy [dir="auto"]:first-child:has(+ [role="button"] + [role="button"]) {
+    min-inline-size: fit-content;
+  }
+  .legacy[data-illustrated] div:has(> [tabindex="0"] img) {
+    flex-wrap: nowrap;
+  }
+  .legacy div:has(> [dir="auto"]):not([dir]) {
+    max-inline-size: 100%;
+  }
+  .legacy div:not([dir]) > [dir="auto"] {
+    flex-shrink: 1;
+  }
+  .legacy div:has(> [role="button"]) > [dir="auto"],
+  .legacy .json-tree [tabindex="0"] > [dir="auto"],
+  .legacy div:has(> [dir="auto"] + [dir="auto"]) > [dir="auto"] {
+    white-space: normal;
+  }
+  .json-tree [tabindex="0"]:has(> [dir="auto"] ~ [dir="auto"]) { flex-wrap: wrap; }
+  .json-tree [tabindex="0"] > [dir="auto"]:last-child { min-inline-size: min(9em, 100%); }
+}
+
+/* Never divide a fixed plot into narrower cells. Pan the axes locally
+   and keep the selected values readable while the plot moves. */
+.plot-scroll {
+  overflow-x: auto;
+  inline-size: 100%;
+  min-inline-size: 0;
+  container-type: inline-size;
+}
+@container (inline-size < 15em) {
+  .plot-scroll > div { min-inline-size: 24em; }
+  .plot-scroll.radar > div { min-inline-size: 12em; }
+  .plot-scroll > div > :first-child {
+    position: sticky;
+    inset-inline-start: 0;
+    max-inline-size: 100cqi;
+  }
+}
+.plot-scroll [tabindex="0"] > [dir="auto"] { white-space: normal; overflow-wrap: anywhere; }

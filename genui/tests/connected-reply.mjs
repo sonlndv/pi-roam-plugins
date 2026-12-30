@@ -22,6 +22,35 @@ export async function connectedReply({ b, wait, scoped, typeNote, entries }) {
 	await wait(panel);
 	await b.evaluate(`${panel}.scrollIntoView({block:'center'})`);
 	await wait(`${comparison}?.includes('$1,000') && ${comparison}?.includes('$1,200')`);
+	// Keep the browser wide while the transcript pane or the type size changes.
+	const { DESKTOP, PHONE } = await import("@earendil-works/pi-roam/v1/testing");
+	await b.size(DESKTOP);
+	await wait(`innerWidth === ${DESKTOP.width} && ${comparison}?.includes('$1,000')`);
+	const layouts = await b.evaluate(`(() => {
+		const card = ${panel};
+		const box = selector => card.querySelector(selector).getBoundingClientRect();
+		function layout() {
+			const estimate = box('section[aria-label="Pay per lesson"]');
+			const costs = box('section[aria-label="Costs"]');
+			const choices = box('[role=radiogroup]');
+			if (card.scrollWidth > card.clientWidth + 1) return 'overflow';
+			if (choices.top >= costs.bottom) return 'stacked';
+			return choices.left >= estimate.right && choices.left >= costs.right ? 'paired' : 'overlap';
+		}
+		const wide = layout();
+		card.style.inlineSize = '42rem';
+		const compact = layout();
+		card.style.inlineSize = '35rem';
+		const narrow = layout();
+		card.style.removeProperty('inline-size');
+		card.style.setProperty('--semantic-typography-ui-primary', '24px/1.4 var(--semantic-font-family-ui)');
+		const enlarged = layout();
+		card.style.removeProperty('--semantic-typography-ui-primary');
+		return { wide, compact, narrow, enlarged };
+	})()`);
+	assert.deepEqual(layouts, { wide: "paired", compact: "paired", narrow: "stacked", enlarged: "stacked" });
+	await b.size(PHONE);
+	await wait(`innerWidth === ${PHONE.width} && ${comparison}?.includes('$1,000')`);
 	await click("Review reply");
 	await wait(`${preview} === "Lesson plans"`);
 	await click("Include estimate");
@@ -51,15 +80,15 @@ export async function connectedReply({ b, wait, scoped, typeNote, entries }) {
 	await wait(`${composer}?.includes(${JSON.stringify(draft)})`);
 	const before = await b.evaluate(composer);
 	assert.equal(
-		await b.evaluate(`[...${panel}.querySelectorAll('button')].filter(el=>el.textContent.trim()==='Submit').length`),
+		await b.evaluate(`[...${panel}.querySelectorAll('button')].filter(el=>el.textContent.trim()==='Send reply').length`),
 		1,
 	);
 	await click("Close review");
 	await click("Review reply");
 	const editor = `${panel}.querySelector('textarea[aria-label="Reply to Pi"]')`;
 	await wait(`${editor}?.value === ${JSON.stringify(expected)}`);
-	await wait(`[...${panel}.querySelectorAll('button')].some(el=>el.innerText.trim()==='Submit' && !el.disabled)`);
-	await click("Submit");
+	await wait(`[...${panel}.querySelectorAll('button')].some(el=>el.innerText.trim()==='Send reply' && !el.disabled)`);
+	await click("Send reply");
 	await wait(`${panel}?.innerText.includes('Submitted to Pi')`);
 	await b.evaluate(`${panel}.scrollIntoView({block:'start'})`);
 	await wait(`document.body.innerText.includes('Lesson reply received.')`);

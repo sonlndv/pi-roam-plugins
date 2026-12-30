@@ -88,7 +88,7 @@ async function checkAdvice({ t, pi, context, wait, fence }, loseChart) {
 	await wait(panel);
 	await wait(`${panel}.innerText.includes('$1,000 < $1,200')`);
 	const summary = `${panel}.querySelector('[aria-label="Round summary"]').innerText`;
-	assert.ok(await b.evaluate(`${summary}.includes('3 answered')`));
+	assert.ok(await b.evaluate(`${summary}.includes('3 selected')`));
 	await choose("Q3", "Pay per lesson");
 	await wait(`${panel}.innerText.includes('Your choice: Pay per lesson') && !${panel}.innerText.includes('Saving…')`);
 	await b.reload();
@@ -99,27 +99,27 @@ async function checkAdvice({ t, pi, context, wait, fence }, loseChart) {
 	}
 	await quantity(60);
 	await wait(`${panel}.innerText.includes('Advice changed: Pass costs less: $1,200 < $1,500')`);
-	assert.ok(await b.evaluate(`${summary}.includes('2 answered') && ${summary}.includes('1 unanswered')`));
+	assert.ok(await b.evaluate(`${summary}.includes('2 selected') && ${summary}.includes('1 unanswered')`));
 	await review("Compare tuition\nQ2: Monday\nQ3: Pay per lesson");
-	assert.equal(await b.evaluate(`${button("Submit")}.disabled`), true);
+	assert.equal(await b.evaluate(`${button("Send reply")}.disabled`), true);
 	await wait(`${panel}.innerText.includes('Your choice stays Pay per lesson')`);
 	await quantity(40);
 	await b.reload();
 	await wait(panel);
-	assert.ok(await b.evaluate(`${summary}.includes('2 answered') && ${summary}.includes('1 unanswered')`));
+	assert.ok(await b.evaluate(`${summary}.includes('2 selected') && ${summary}.includes('1 unanswered')`));
 	await review("Compare tuition\nQ2: Monday\nQ3: Pay per lesson");
-	assert.equal(await b.evaluate(`${button("Submit")}.disabled`), true);
+	assert.equal(await b.evaluate(`${button("Send reply")}.disabled`), true);
 	await quantity("invalid");
 	await wait(
 		`${panel}.innerText.includes("Unknown") && ${panel}.innerText.includes("lessons × $25") && ${panel}.innerText.includes("below $1,200")`,
 	);
 	await choose("Q1", "Pass");
-	await wait(`!${button("Submit")}.disabled`);
+	await wait(`!${button("Send reply")}.disabled`);
 	await choose("Q1", "Decide later");
 	const expected = "Compare tuition\nQ1: Decide later (unresolved)\nQ2: Monday\nQ3: Pay per lesson";
 	await review(expected);
-	await wait(`!${button("Submit")}.disabled`);
-	await b.evaluate(`${button("Submit")}.click()`);
+	await wait(`!${button("Send reply")}.disabled`);
+	await b.evaluate(`${button("Send reply")}.click()`);
 	await wait(`document.body.innerText.includes('Tuition reply received.')`);
 	const { items } = await client.root(
 		async (ctx) => withTicks(await conversation(ctx), "read").entries({ limit: 10, order: "descending" }, ctx),

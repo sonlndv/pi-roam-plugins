@@ -13,7 +13,8 @@ if (BROWSER_SKIP) throw new Error(BROWSER_SKIP);
 const root = await mkdtemp(join(tmpdir(), "genui-media-"));
 const plugin = join(root, "plugin");
 const png = await readFile("tests/fixtures/picture-preview.png");
-const fence = (path, label, kind = "image") => "```genui-media\n" + JSON.stringify({ path, label, kind }) + "\n```";
+const caption = "Hình minh họa chi tiết tiếng Việt. ".repeat(6) + "DữLiệu".repeat(32);
+const fence = (path, label, kind = "image", caption) => "```genui-media\n" + JSON.stringify({ path, label, kind, caption }) + "\n```";
 let t;
 try {
 	await cp(process.cwd(), plugin, { recursive: true, filter: path =>
@@ -46,7 +47,7 @@ try {
 	await symlink(elsewhere, symlinkOut);
 	await cp("tests/fixtures/silent-preview.webm", video);
 	const provider = await testModelProvider(server, { workspace: pi, by: as, script: [[
-		"An inline picture follows.", fence(image, "Test image"),
+		"An inline picture follows.", fence(image, "Test image", "image", caption),
 		"An inline silent video follows.", fence(video, "Silent video", "video"),
 		fence(elsewhere, "Outside scope"), fence(symlinkOut, "Link outside scope"),
 		"```genui\n" + JSON.stringify({ kind: "decision", title: "Keep a standalone decision", questions: [{ id: "Q1", prompt: "Ready?", options: [{ label: "Yes" }, { label: "No" }] }] }) + "\n```",
@@ -73,17 +74,21 @@ try {
 	const picture = `document.querySelector('[data-genui-media] img[alt="Test image"]')`;
 	const movie = `document.querySelector('[data-genui-media] video')`;
 	const figure = label => `[...document.querySelectorAll('[data-genui-media]')].find(el=>el.querySelector('figcaption').textContent===${JSON.stringify(label)})`;
-	await wait(figure("Test image"));
-	await b.evaluate(`${figure("Test image")}.scrollIntoView({block:'center'})`);
+	await wait(figure(caption));
+	await b.evaluate(`${figure(caption)}.scrollIntoView({block:'center'})`);
 	await wait(`${picture}?.naturalWidth > 0`);
 	assert.ok(await b.evaluate(`${picture}.getBoundingClientRect().width <= innerWidth`));
+	const payload = await b.evaluate(`fetch(${picture}.currentSrc).then(r=>r.arrayBuffer()).then(bytes=>Array.from(new Uint8Array(bytes)))`);
+	assert.deepEqual(Buffer.from(payload), png);
+	await b.size({ ...PHONE, width: 320, height: 640 });
+	assert.ok(await b.evaluate(`(() => { const f = ${figure(caption)}; return f.scrollWidth <= f.clientWidth + 1 && f.clientWidth <= innerWidth; })()`));
+	await b.evaluate(`${picture}.scrollIntoView({block:'center'})`);
 	await b.screenshot("dist/inline-picture-phone.png");
 	await b.click('button[aria-label="Open Test image in file viewer"]');
 	await wait(`document.querySelector('[data-files-picture-open]')`);
 	await t.open(targetPath([pi, session], { kind: "workspace", workspace: session }));
 	await wait(figure("Silent video"));
-	await b.evaluate(`${figure("Silent video")}.scrollIntoView({block:'center'})`);
-	await wait(`${movie}?.videoWidth > 0`);
+	await wait(`(${figure("Silent video")}.scrollIntoView({block:'center'}), ${movie}?.videoWidth > 0)`);
 	assert.ok(await b.evaluate(`${movie}.controls && ${movie}.playsInline && !${movie}.autoplay && ${movie}.paused && ${movie}.currentTime === 0`));
 	await b.evaluate(`${movie}.scrollIntoView({block:'center'})`);
 	assert.ok(await b.evaluate(`(() => {
@@ -99,11 +104,32 @@ try {
 		const blocked = figure(label);
 		await b.evaluate(`${blocked}.scrollIntoView({block:'center'})`);
 		await wait(`${blocked}.innerText.includes('Inline preview unavailable.')`);
-		assert.ok(await b.evaluate(`!${blocked}.querySelector('img, video')`));
+		assert.ok(await b.evaluate(`!${blocked}.querySelector('img, video') && !${blocked}.innerText.includes('file viewer')`));
+		assert.match(await b.evaluate(`${blocked}.querySelector('[role=status]').innerText`), /access/i);
 	}
 	const card = `document.querySelector('dialog[aria-label="Keep a standalone decision"]')`;
 	await wait(`${card}?.innerText.includes('Send reply')`);
 	assert.ok(await b.evaluate(`!${card}.querySelector('[aria-label="Round summary"]')`));
+	await b.click("[data-coding-add]");
+	await b.click('[data-coding-add-item$="gallery"]');
+	const picker = '[aria-label="Example"]';
+	const search = 'input[aria-label="Search examples"]';
+	await b.click(picker);
+	await b.type(search, "no match here");
+	await wait(`document.body.innerText.includes('No matching examples')`);
+	await b.settled('[aria-label="Choose an example"]');
+	await b.screenshot("dist/gallery-no-results.png");
+	await b.escape();
+	await wait(`!document.querySelector('${search}')`);
+	assert.ok(await b.evaluate(`document.body.innerText.includes('Monthly report')`));
+	await b.click(picker);
+	await b.type(search, "Connected answer");
+	await b.enter();
+	await wait(`document.body.innerText.includes('Lesson plans')`);
+	assert.ok(await b.evaluate(`document.body.innerText.includes('Edit source (JSON)')`));
+	await b.screenshot("dist/gallery-sidebar.png");
+	assert.deepEqual(b.errors, []);
+	console.log("Verified gallery search, dismissal and selection in the Pi session side pane.");
 	console.log("Verified phone image, Pi file viewer, silent video playback without autoplay, upload scope, symlink refusal, and independent decision.");
 } finally {
 	await t?.close(context);

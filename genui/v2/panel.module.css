@@ -1,3 +1,15 @@
+/* On touch screens the previous turn can rewrap between press and release
+   after zoom. Keep at most three preceding rows measured, only beside a
+   final GenUI card. No changes to selection, scrolling or hit testing. */
+@media (pointer: coarse) {
+	@supports (overflow-anchor: auto) and (overflow-clip-margin: 1px) {
+		[data-transcript-scroller]:not([data-scroll-partial-end]) > [data-selectable]
+			> [data-row-key][data-seen]:nth-last-child(-n + 4):has(~ [data-row-key]:last-child > [data-transcript-answer="final"] .card) {
+			content-visibility: visible;
+			contain: content;
+		}
+	}
+}
 .card {
 	position: static;
 	box-sizing: border-box;
@@ -5,13 +17,39 @@
 	max-inline-size: 100%;
 	min-inline-size: 0;
 	margin: var(--semantic-dimension-space-gap-small) 0;
-	padding: var(--semantic-dimension-space-gap-medium);
+	--card-inset: min(var(--semantic-dimension-space-gap-medium), 4vw);
+	padding: var(--card-inset);
 	border: 1px solid var(--semantic-color-border-secondary);
 	border-radius: var(--semantic-dimension-radius-medium);
 	font: var(--semantic-typography-ui-primary);
 	color: var(--semantic-color-text-primary);
 	background: var(--semantic-color-background-surface);
 	overflow-wrap: anywhere;
+}
+/* Pi compact buttons have a fixed one-line height. A card can be narrower
+   than its pane, including when embedded in a desktop answer. */
+.card button[data-hierarchy] {
+	min-inline-size: 0;
+	max-inline-size: 100%;
+	block-size: auto;
+	min-block-size: max(32px, 1.5rem);
+	padding: .25em .625em;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	border-radius: 8px;
+}
+.card :is(.head, .actions, .bar) > * {
+	min-inline-size: 0;
+	max-inline-size: 100%;
+}
+@media (any-pointer: coarse), (width < 48rem) {
+	.card :is(button[data-hierarchy], input:not([type="radio"], [type="checkbox"], [type="hidden"]), select) {
+		min-block-size: max(44px, 1.5rem);
+	}
+	.card summary {
+		min-block-size: 44px;
+		padding-block: .5em;
+	}
 }
 .card[open],
 .stack,
@@ -22,6 +60,16 @@
 }
 .card :is(div, section, pre, label) {
 	min-inline-size: 0;
+}
+.estimateDecision {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: var(--semantic-dimension-space-gap-medium) var(--semantic-dimension-space-gap-large);
+}
+.estimateDecision > * {
+	/* Wrap in the offered pane when either Pi zoom or the UI font grows. */
+	flex: 1 1 max(19rem, 19em);
 }
 .card [hidden] {
 	display: none;
@@ -34,6 +82,7 @@
 	max-block-size: 92dvh;
 	overflow: auto;
 	overscroll-behavior: contain;
+	scroll-padding-block-start: 4rem;
 }
 .card:modal > * {
 	flex: none;
@@ -53,9 +102,17 @@
 }
 .card:modal .head {
 	position: sticky;
-	inset-block-start: 0;
+	inset-block-start: calc(-1 * var(--card-inset));
 	z-index: 1;
 	background: inherit;
+	margin-block-start: calc(-1 * var(--card-inset));
+	padding-block-start: var(--card-inset);
+	padding-block-end: .25rem;
+}
+/* A wrapping sticky header can otherwise sit on top of the active field. */
+@media (width < 48rem), (height < 32rem) {
+	.card:modal { scroll-padding-block-start: var(--card-inset); }
+	.card:modal .head { position: static; }
 }
 .footer {
 	border-block-start: 1px solid var(--semantic-color-border-secondary);
@@ -91,15 +148,35 @@
 	background: inherit;
 	font: var(--semantic-typography-ui-secondary);
 }
-/* Borrow the card gutters on phones so enlarged reply buttons can share
-   a row without shrinking their text, hit areas or the gap between them. */
+/* Give the counts and reply controls separate rows on phones.
+   Leave room for the buttons' press animation inside each row. */
 @media (max-width: 30rem) {
 	.bar {
-		margin-inline: calc(var(--semantic-dimension-space-gap-x-small) - var(--semantic-dimension-space-gap-medium));
+		margin-inline: calc(var(--semantic-dimension-space-gap-x-small) - var(--card-inset));
 	}
 	.bar,
 	.bar .actions {
 		justify-content: center;
+		row-gap: 4px;
+	}
+	.bar {
+		padding-block: 4px;
+	}
+	.bar .actions {
+		flex: 1 1 100%;
+		padding-inline: 6px;
+		box-sizing: border-box;
+	}
+	.bar button[data-hierarchy] {
+		min-block-size: 44px;
+		block-size: auto;
+		padding: 2px 4px;
+		white-space: normal;
+		line-height: 1.2;
+	}
+	.bar .actions:last-child button[data-hierarchy] {
+		align-self: stretch;
+		flex: 1 1 min-content;
 	}
 }
 .card.inlineCard {
@@ -133,9 +210,24 @@
 }
 
 /* Keep focus scrolling clear of the host's Share row and jump-to-end button. */
-.card:not(:modal) :is(:focus, summary, button, label, textarea, [data-round-question]) {
-	scroll-margin-block-end: calc(var(--transcript-dock-overlap, 0px) + 48px);
+.card:not(:modal) :is(:focus, summary, button, label, textarea, [data-round-question], [role="status"]) {
+	--control-clearance: calc(var(--transcript-dock-overlap, 0px) + max(52px, 2.75rem));
+	scroll-margin-block-end: var(--control-clearance);
 }
-.inlineCard .actions button {
+/* Keep the focused line above Pi's floating controls even when a zoomed
+   transcript leaves less than two lines between header and composer. */
+.card:not(:modal) [data-reply-editor] textarea {
+	max-block-size: max(1lh + .25em + 2px, var(--review-pane, 100dvh) - var(--control-clearance) - 8px);
+	scroll-margin-block-start: 4px;
+}
+/* At large Pi text sizes the visible transcript can be shorter than a
+   five-line editor. Keep two editable lines clear of the floating arrow. */
+@media (width < 48rem) {
+	.card:not(:modal) textarea {
+		max-block-size: max(3.25em, 50dvh - 8rem);
+		padding-block: .125em;
+	}
+}
+.inlineCard .actions button[data-hierarchy] {
 	min-block-size: 44px;
 }

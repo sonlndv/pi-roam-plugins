@@ -1,5 +1,5 @@
 import { test, expect } from "vitest";
-import { validateAnalysis, explore, initialView } from "../v2/analysis.ts";
+import { validateAnalysis, explore, initialView, includeContext } from "../v2/analysis.ts";
 
 const data = {
 	kind: "analysis",
@@ -55,6 +55,17 @@ test("a bounded calculated measure preserves null, rejects unknowns, and never e
 });
 
 import { editView, readView, undoView, instruction } from "../v2/analysis-view.ts";
+
+test("repeating reset on an already reset view leaves Undo pointing to the last actual change", () => {
+	const sorted = { ...initialView(data), sort: "Cost" };
+	let fields = editView(data, {}, sorted);
+	for (let i = 0; i < 2; i++) {
+		const reset = instruction(data, readView(data, fields), "reset view");
+		fields = { ...fields, ...editView(data, fields, reset) };
+		expect(readView(data, fields)).toEqual(initialView(data));
+	}
+	expect(readView(data, undoView(fields))).toEqual(sorted);
+});
 
 test("an explicit instruction and controls have identical, reversible results across presentations", () => {
 	const original = structuredClone(data);
@@ -176,4 +187,33 @@ test("pivot requests work across renamed columns, with bounded cardinality and n
 		op: "mean",
 	});
 	expect(() => instruction(data, view, "Average Cost by School across Status?")).toThrow();
+});
+
+test("freezing selected records does not read unrelated rows to build a pivot", () => {
+	const view = {
+		...initialView(data),
+		group: "School",
+		split: "Status",
+		sort: "Cost",
+		formula: "[Cost] * 2",
+		filter: { column: "Status", mode: "exclude", text: "cancel" },
+	};
+	const snapshot = { ...data, rows: data.rows.slice() };
+	Object.defineProperty(snapshot.rows, 1, {
+		get() { throw new Error("unselected row was read"); },
+	});
+	const frozen = includeContext(snapshot, view, [2, 0, 2]);
+	expect(frozen).toEqual(includeContext(data, view, [2, 0, 2]));
+	expect(frozen["analysis:context"]).toContain('#3 ["Pine",80,"Paid","Chi"] → 160');
+	expect(frozen["analysis:context"].match(/#3 /g)).toHaveLength(1);
+	expect(frozen["analysis:selected"]).toBe("[2,0,2]");
+	for (const index of [-1, 0.5, 3, 4])
+		expect(() => includeContext(snapshot, view, [index])).toThrow("Choose only records");
+	for (const filter of [
+		{ column: "", mode: "contains", text: "pine" },
+		{ column: "Status", mode: "active", text: "" },
+	]) {
+		expect(includeContext(snapshot, { ...view, filter }, [2])["analysis:context"]).toContain("#3 ");
+		expect(() => includeContext(snapshot, { ...view, filter }, [3])).toThrow("Choose only records");
+	}
 });

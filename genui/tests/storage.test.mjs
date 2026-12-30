@@ -10,6 +10,8 @@ import {
 import { callerKey, openNodeSqliteDatabase } from "@earendil-works/pi-roam/v1/server";
 import { PrivateState } from "../v2/storage.ts";
 import { servePrivateState } from "../v2/storage-server.ts";
+import { answerRecordKey } from "../v2/native.tsx";
+import { readRound, readFields } from "../v2/round.ts";
 
 // A real Pi host and Chord store, with no links to the running installation.
 let host, store;
@@ -85,8 +87,6 @@ test("open cards follow the same person’s commits without publishing updates t
 });
 
 test("a combined draft never inherits another conversation, a standalone reply or a Saved view", async () => {
-	const { answerRecordKey } = await import("../v2/native.tsx");
-	const { readRound, readFields } = await import("../v2/round.ts");
 	const target = { session: "s", conversation: "3" };
 	const key = answerRecordKey(target, "a:1");
 	const legacy = [

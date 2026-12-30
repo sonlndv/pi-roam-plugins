@@ -162,10 +162,10 @@ export async function reviewContributions({ t, pi, client, wait, scoped, typeNot
 		"  Note: Delay one month",
 		"Finding challenge · Study · F1: Demand will rise",
 	].join("\n");
-	await click((await b.evaluate(hasButton("Review reply"))) ? "Review reply" : "Edit & submit");
+	await click((await b.evaluate(hasButton("Review reply"))) ? "Review reply" : "Edit reply");
 	const editor = `${panel}.querySelector('textarea[aria-label="Reply to Pi"]')`;
-	await wait(`${editor}?.value === ${JSON.stringify(expected)} && ${hasButton("Submit")}`);
-	await click("Submit");
+	await wait(`${editor}?.value === ${JSON.stringify(expected)} && ${hasButton("Send reply")}`);
+	await click("Send reply");
 	await wait(`document.body.innerText.includes('Review received.')`);
 	const { items } = await client.root(
 		async (ctx) =>

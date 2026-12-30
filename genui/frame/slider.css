@@ -1,0 +1,96 @@
+.genui-slider {
+  container: slider / inline-size;
+  min-inline-size: 0;
+  color: var(--ink);
+  font: inherit;
+}
+.slider-heading, .slider-ticks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px;
+}
+.slider-heading strong { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.slider-controls {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  gap: 16px;
+  margin-block-start: 6px;
+}
+.slider-controls button {
+  height: 44px;
+  padding: 0;
+  font-size: 1.2em;
+  background: var(--track);
+}
+.slider-controls label {
+  position: relative;
+  height: 44px;
+  cursor: pointer;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.slider-controls input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.slider-rail, .slider-rail::before, .slider-rail::after {
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: 9px;
+  pointer-events: none;
+}
+.slider-rail {
+  inset: 19px 0;
+  background: var(--track);
+  box-shadow: inset 0 0 0 1px var(--muted);
+}
+.slider-rail::before {
+  content: "";
+  inline-size: var(--position);
+  border-block-start: 6px solid var(--fill);
+}
+.slider-rail::after {
+  content: "";
+  inset-inline-start: var(--position);
+  margin-inline-start: -10px;
+  top: -7px;
+  width: 20px;
+  height: 20px;
+  background: var(--fill);
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+}
+.slider-controls label:has(:focus-visible) .slider-rail::after, .genui-slider button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.slider-ticks button {
+  flex: 1 0 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: .85em;
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+  overflow-wrap: anywhere;
+}
+.genui-slider button:hover { background: var(--surface); box-shadow: inset 0 0 0 1px var(--muted); }
+.genui-slider button:active { background: var(--track); box-shadow: inset 0 0 0 2px var(--fill); }
+@media (forced-colors: active) {
+  .slider-rail { outline: 1px solid CanvasText; }
+  .slider-rail::after { border-color: CanvasText; background: Highlight; forced-color-adjust: none; }
+}
+@container slider (width < 224px) {
+  .slider-controls { gap: 0; }
+  .slider-controls label { grid-column: 1 / -1; grid-row: 2; margin-inline: 12px; }
+  .slider-controls button:last-child { grid-column: 3; }
+}

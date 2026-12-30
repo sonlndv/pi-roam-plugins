@@ -6,18 +6,28 @@ import { ItemEditor } from "./item-editor.tsx";
 import { ValueEditor } from "./value-editor.tsx";
 import { Contributions } from "./contribution-editor.tsx";
 import { DecisionEditor } from "./decision-editor.tsx";
-import type { Answer, EditorProps, Estimate } from "./types.ts";
+import type { Answer, Comparison, EditorProps, Estimate, Fields } from "./types.ts";
 import styles from "./panel.module.css";
+
+export function ComparisonEvidence({ spec, section, fields = {} }: { spec: Answer; section: Comparison; fields?: Fields }) {
+	const linked = spec.sections.find((s): s is Estimate => s.kind === "estimate" && s.id === section.estimate)!;
+	const { total } = estimateDraft(linked, fields);
+	return (
+		<section aria-label={section.title} aria-live="polite">
+			<strong>{section.title}</strong>
+			<div>{linked.title}: {total === undefined ? "Unknown" : dollars(total)}</div>
+			<div>{section.fixedLabel}: {dollars(section.fixed)} (fixed)</div>
+		</section>
+	);
+}
 
 export function AnswerEditor({ spec, ...props }: EditorProps<Answer>) {
 	const { fields, change } = props;
 	const draft = answerDraft(spec, fields);
-	return (
+	const canPair = spec.questions.length === 1 && !spec.history?.length && !spec.charts?.length &&
+		spec.sections.every((s) => s.kind === "estimate" || s.kind === "comparison");
+	const evidence = (
 		<div className={styles.stack}>
-			<small>
-				{spec.sections.some((s) => s.kind === "estimate") && "Estimates are illustrative. "}
-				Only context you include enters your reply.
-			</small>
 			{spec.sections.map((section) => {
 				if (section.kind === "matrix") return <MatrixEvidence key={section.id} matrix={section} />;
 				if (section.kind === "plan" || section.kind === "research") {
@@ -27,19 +37,7 @@ export function AnswerEditor({ spec, ...props }: EditorProps<Answer>) {
 					return <ValueEditor key={section.id} section={section} fields={fields} change={change} />;
 				}
 				if (section.kind === "comparison") {
-					const linked = spec.sections.find((s): s is Estimate => s.kind === "estimate" && s.id === section.estimate)!;
-					const { total } = estimateDraft(linked, fields);
-					return (
-						<section key={section.id} aria-label={section.title} aria-live="polite">
-							<strong>{section.title}</strong>
-							<div>
-								{linked.title}: {total === undefined ? "Unknown" : dollars(total)}
-							</div>
-							<div>
-								{section.fixedLabel}: {dollars(section.fixed)} (fixed)
-							</div>
-						</section>
-					);
+					return <ComparisonEvidence key={section.id} spec={spec} section={section} fields={fields} />;
 				}
 				const { raw, quantityKey, formula } = estimateDraft(section, fields);
 				const label = `Quantity (${section.unit})`;
@@ -69,7 +67,18 @@ export function AnswerEditor({ spec, ...props }: EditorProps<Answer>) {
 				);
 			})}
 			{spec.charts?.map((chart) => <Chart key={chart.id} chart={chart} />)}
-			<DecisionEditor {...props} spec={draft.decision} fields={draft.fields} />
+		</div>
+	);
+	return (
+		<div className={styles.stack}>
+			<small>
+				{spec.sections.some((s) => s.kind === "estimate") && "Estimates are illustrative. "}
+				Only context you include enters your reply.
+			</small>
+			<div className={canPair ? styles.estimateDecision : styles.stack}>
+				{evidence}
+				<DecisionEditor {...props} spec={draft.decision} fields={draft.fields} />
+			</div>
 		</div>
 	);
 }

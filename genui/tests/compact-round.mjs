@@ -75,12 +75,12 @@ export async function compactRound({ b, wait, scoped, typeNote, entries }) {
 	await wait(`${defer}.querySelector('input').checked`);
 	await wait(`!${panel}.hasAttribute('data-draft-unsynced')`);
 	const bar = `${panel}.querySelector('[aria-label="Round summary"]')`;
-	const submit = `[...${panel}.querySelectorAll('button')].find(el=>el.innerText.trim()==='Submit')`;
+	const submit = `[...${panel}.querySelectorAll('button')].find(el=>el.innerText.trim()==='Send reply')`;
 	assert.equal(await b.evaluate(`${group("Q5")}.querySelectorAll('[aria-checked="true"]').length`), 0);
 	assert.ok(await b.evaluate(`${submit}.disabled`));
 	assert.match(await b.evaluate(`${panel}.innerText`), /Choose an answer or defer Q5/);
 	assert.equal(await b.evaluate(`${panel}.querySelectorAll('[aria-label="Round summary"]').length`), 1);
-	for (const count of ["3 answered", "1 deferred", "1 unanswered", "2 notes"]) {
+	for (const count of ["3 selected", "1 deferred", "1 unanswered", "2 notes"]) {
 		assert.ok(await b.evaluate(`${bar}.innerText.includes('${count}')`), count);
 	}
 	await b.evaluate(`${panel}.scrollIntoView({block:'start'})`);
@@ -110,7 +110,7 @@ export async function compactRound({ b, wait, scoped, typeNote, entries }) {
 	await b.call("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 	await wait(`${visible("document.activeElement")} && document.activeElement.innerText.startsWith('Q5 ·')`);
 	await choose("Q5", "No");
-	await wait(`${bar}.innerText.includes('4 answered') && !${panel}.hasAttribute('data-draft-unsynced')`);
+	await wait(`${bar}.innerText.includes('4 selected') && !${panel}.hasAttribute('data-draft-unsynced')`);
 	const inline = `${panel}.querySelector('pre[aria-label="Reply preview"]')`;
 	const editor = `${panel}.querySelector('textarea[aria-label="Reply to Pi"]')`;
 	async function ready(text) {
@@ -129,7 +129,7 @@ export async function compactRound({ b, wait, scoped, typeNote, entries }) {
 	await wait(`${bar}.innerText.includes('2 deferred') && !${panel}.hasAttribute('data-draft-unsynced')`);
 	await ready(expected.replace("No (discussion only, not authorization)", "Decide later (unresolved)"));
 	await choose("Q5", "No");
-	await wait(`${bar}.innerText.includes('4 answered') && !${panel}.hasAttribute('data-draft-unsynced')`);
+	await wait(`${bar}.innerText.includes('4 selected') && !${panel}.hasAttribute('data-draft-unsynced')`);
 	await ready(expected); // Replacing an answer replaces the preview, never sends it.
 	await click("Review reply");
 	await wait(`${editor}?.value === ${JSON.stringify(expected)}`);

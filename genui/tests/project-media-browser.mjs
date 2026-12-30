@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { cp, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import { BACKGROUND_CONTEXT as context, callerKeyOf, until, uuidv7, withTicks } from "@earendil-works/pi-roam/v1";
+import { isDeepStrictEqual } from "node:util";
+import { BACKGROUND_CONTEXT as context, callerKeyOf, until, uuidv7, withTicks, Workspace } from "@earendil-works/pi-roam/v1";
 import { ThisDevice } from "@earendil-works/pi-roam/v1/environments";
 import { Gives, OneThing, Things, makeWorkspace } from "@earendil-works/pi-roam/v1/server";
 import { MachineConnections, reachMachine } from "@earendil-works/pi-roam/v1/server/environments";
@@ -19,6 +20,7 @@ const baseline = process.env.GENUI_PROJECT_MEDIA_HOT_BASELINE;
 const png = await readFile("tests/fixtures/picture-preview.png");
 const movie = await readFile("tests/fixtures/silent-preview.webm");
 let t;
+const home = process.env.HOME;
 try {
 	const source = baseline ?? process.cwd();
 	await cp(source, plugin, { recursive: true, filter: path =>
@@ -35,21 +37,28 @@ import { defineTool, HarnessPlugins } from "@earendil-works/pi-roam/v1/worker/ha
 import { appendFile } from "node:fs/promises";
 export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [defineExtension({name:"son.preview-fixture.wrapper", namespace:{name:"fixture", description:"Fixture"}, tools:[defineTool({
   name:agentTool("fixture", "preview"), description:"Calls GenUI media and saves its exact result to an isolated test receipt.", direct:true,
-  parameters:obj({path:str(), kind:str(), label:str()}), async execute(args, api, ctx) {
-    const result = await api.executeTool("son__genui__project_media", args, ctx, {key:"preview"});
-    const receipt = {label:args.label, outcome:result.structuredOutput ?? result.output, error:!!result.isError};
+  parameters:obj({path:str(), kind:str(), label:str(), route:str()}), async execute({route, ...args}, api, ctx) {
+    const result = await api.executeTool("son__genui__" + route, args, ctx, {key:"preview"});
+    const receipt = {label:args.label, outcome:result.structuredOutput ?? result.diagnostics, error:!!result.isError};
     await appendFile(${JSON.stringify(receipts)}, JSON.stringify(receipt)+"\\n");
     return {output:[{type:"text",text:"Fixture received the tool result."}]};
   }
 })]})]));`);
 	t = await openPage({ plugins: [plugin, fixture, TEST_MODEL_PROVIDER], as: owner, viewport: { ...PHONE, width: 390, height: 750 }, idleMs: 30_000 }, context);
 	const { browser: b, server, as } = t;
+	// Pi 1.11 gives the test server a temporary home. Its worker uses the process home.
+	process.env.HOME = server.home;
 	if (baseline) {
-		// Run the same fixture on the exact runtime delta, after a disposable hot apply.
-		for (const file of ["media-view.tsx", "media.ts", "project-media-server.ts", "server.ts", "worker.ts"])
-			await cp(file, join(plugin, file));
+		// Keep the baseline manifest and dependencies. Apply all media sources, including new facet imports.
+		const facets = ["catalog.ts", "project-media-server.ts", "server.ts", "web.tsx", "worker.ts"];
+		for (const file of await readdir(".")) {
+			if (facets.includes(file) || /^media(?:-[a-z-]+)?\.(?:tsx?|module\.css)$/.test(file)) await cp(file, join(plugin, file));
+		}
 		const applied = await server.apply(context);
 		assert.deepEqual(applied.restartNeeded, []);
+		const hosts = applied.steps.find(step => step.name === "server")?.hosts;
+		assert.ok(hosts?.some(host => host.kind === "reloaded" && host.report.plugins.changed.includes("plugin") && !host.report.failed.length),
+			"Pi must load the changed GenUI server facet, not keep the baseline");
 		await b.reload();
 		console.log("Applied project-media runtime files to a disposable Pi without restart.");
 	}
@@ -80,8 +89,16 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 		assert.ok(at);
 		return { pi, session, sibling, machine, uploads: join(at.uploads, session) };
 	}, context);
-	const testInput = [[image, "image", "Exact project PNG"], [video, "video", "Project clip"], [outside, "image", "Outside"], [escape, "image", "Escaping link"], [corrupt, "image", "Unsupported bytes"]];
-	const provider = await testModelProvider(server, { workspace: pi, by: as, script: [callsAnswer(testInput.map(([path, kind, label]) => ({ tool: "fixture__preview", args: { path, kind, label } }))), "Fixture tools completed."] }, context);
+	const sessionImage = join(uploads, "12345678-upload.png");
+	const testInput = [
+		[image, "image", "Exact project PNG"], [video, "video", "Project clip"], [outside, "image", "Outside"],
+		[escape, "image", "Escaping link"], [corrupt, "image", "Unsupported bytes"],
+		[join(folder, "absent.png"), "image", "Missing"], [sessionImage, "image", "Wrong route"],
+		[sessionImage, "image", "Upload", "media"], [image, "image", "Not an upload", "media"],
+		[join(uploads, "..", sibling, "12345678-upload.png"), "image", "Other session", "media"],
+	];
+	const calls = testInput.map(([path, kind, label, route = "project_media"]) => ({ tool: "fixture__preview", args: { path, kind, label, route } }));
+	const provider = await testModelProvider(server, { workspace: pi, by: as, script: [callsAnswer(calls), "Fixture tools completed."] }, context);
 	const client = await server.client(as, context);
 	const agent = await server.host.root(async ctx => {
 		const given = await ctx.get(Gives, { workspace: session, callerKey: callerKeyOf(by) });
@@ -96,9 +113,9 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 	}, context);
 	await use(provider, "Show the exact synthetic project image and video.");
 	await t.open(targetPath([pi, session], { kind: "workspace", workspace: session }));
-	const wait = async (expr) => {
+	const wait = async (expr, poll = () => b.evaluate(`Boolean(${expr})`)) => {
 		for (let i = 0; i < 160; i++) {
-			if (await b.evaluate(`Boolean(${expr})`)) return;
+			if (await poll()) return;
 			await new Promise(resolve => setTimeout(resolve, 90));
 		}
 		const rec = await readFile(receipts, "utf8").catch(() => "no receipts");
@@ -106,7 +123,20 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 	};
 	await wait(`document.body.innerText.includes('Fixture tools completed.')`);
 	const results = new Map((await readFile(receipts, "utf8")).trim().split("\n").map(line => { const x = JSON.parse(line); return [x.label, x]; }));
-	for (const label of ["Outside", "Escaping link"]) assert.equal(results.get(label).error, true);
+	for (const [label, message] of [
+		["Other session", /this session.s uploads/i], ["Not an upload", /project_media.*explicitly/i],
+		["Wrong route", /son__genui__media/], ["Outside", /outside.*working folder/i],
+		["Escaping link", /unavailable/i], ["Missing", /unavailable/i],
+	]) {
+		const { error, outcome } = results.get(label);
+		assert.equal(error, true, label);
+		assert.match(JSON.stringify(outcome), message, label);
+		assert.ok(!JSON.stringify(outcome).includes(server.home), label);
+	}
+	const upload = results.get("Upload");
+	assert.equal(upload.error, false);
+	assert.equal(JSON.parse(upload.outcome.split("```genui-media\n")[1].split("\n")[0]).path, sessionImage,
+		"the upload tool checks scope without reading or creating a missing file");
 	const fence = (label) => {
 		const { error, outcome } = results.get(label);
 		assert.equal(error, false, JSON.stringify(outcome));
@@ -116,6 +146,8 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 		return match;
 	};
 	const first = fence("Exact project PNG"), second = fence("Project clip"), third = fence("Unsupported bytes");
+	const caption = "Unsupported bytes. " + "Đây là phần chú thích dài cho ảnh dọc. ".repeat(7);
+	const captioned = third[0].replace(third[1], JSON.stringify({ ...JSON.parse(third[1]), caption }));
 	const id = JSON.parse(first[1]).projectRef;
 	const resolve = (who, scope = {}, patch = {}) => who.root(async ctx => (await ctx.get(ProjectMedia, {
 		workspace: session, conversation: "1", machine, ...scope,
@@ -135,41 +167,208 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 	const stranger = await person(server, { name: "Uninvited fixture", in: [sibling], role: "viewer" }, context);
 	await assert.rejects(resolve(await server.client(stranger, context)));
 	const viewer = await person(server, { name: "Project viewer", in: [session], role: "viewer" }, context);
-	assert.equal(await resolve(await server.client(viewer, context)), image);
+	const viewerClient = await server.client(viewer, context);
+	assert.equal(await resolve(viewerClient), image);
+	await client.root(async ctx => withTicks(await ctx.get(Workspace, { workspace: session }), "share")
+		.unsetRole({ party: { kind: "person", person: viewer.person } }, ctx), context);
+	await assert.rejects(resolve(viewerClient), "a previously authorized viewer lost access");
 	const reply = await testModelProvider(server, { workspace: pi, by: as, name: "Reply with returned refs", script: [[
-		"Here are the original files.", first[0], second[0], third[0], `Notes: \`${note}\``,
+		"Here are the original files.", first[0], second[0], captioned, `Notes: \`${note}\``,
 	].join("\n\n")] }, context);
+	await b.size({ ...PHONE, width: 320, height: 640 });
+	const hold = () => b.call("Fetch.enable", { patterns: [{ resourceType: "Image" }, { resourceType: "Media" }] });
+	const release = () => b.call("Fetch.disable");
+	const mediaHeight = figure => b.evaluate(`
+		${figure}.getBoundingClientRect().bottom - ${figure}.querySelector('figcaption').getBoundingClientRect().bottom`);
+	const trackPosition = async selector => {
+		const read = offset => b.evaluate(`(() => {
+			const control = ${selector};
+			let scroll = control.parentElement;
+			while (scroll && !/^(auto|scroll)$/.test(getComputedStyle(scroll).overflowY)) scroll = scroll.parentElement;
+			if (!scroll) throw Error('Missing transcript scroller');
+			scroll.scrollTop = ${offset} ?? scroll.scrollTop;
+			return { top: control.getBoundingClientRect().top, offset: scroll.scrollTop };
+		})()`);
+		const before = await read();
+		return async label => {
+			const after = await read(before.offset);
+			assert.equal(after.offset, before.offset);
+			console.log(`${label} at scroll ${after.offset}: ${before.top}px before, ${after.top}px after`);
+			assert.ok(Math.abs(after.top - before.top) <= 1, `${label} moved by ${after.top - before.top}px`);
+		};
+	};
+	const status = figure => `${figure}.querySelector('[role=status]')?.innerText`;
+	await hold();
 	await use(reply, "Include the returned previews in the reply.");
 	const img = `document.querySelector('[data-genui-media] img[alt="Exact project PNG"]')`;
-	await wait(`${img}?.naturalWidth > 0`);
+	// Pi can undo a scripted scroll during its first layout and every subsequent scroll to that offset.
+	// Wheel once over the settled transcript. Keep mounting, scrolling and loading in the same wait.
+	const waitForPicture = expr => {
+		let previous, wheeled = false;
+		return wait(expr, async () => {
+			const state = await b.evaluate(`(() => {
+				const figures = [...document.querySelectorAll('figure[data-genui-media]')];
+				if (figures.length !== 3 || figures.some(el => !el.offsetHeight)) return false;
+				const figure = figures.find(el => el.querySelector('figcaption')?.textContent === 'Exact project PNG');
+				const scroll = figure?.closest('[data-transcript-scroller]');
+				if (!scroll) return false;
+				const view = scroll.getBoundingClientRect(), box = figure.getBoundingClientRect();
+				const top = Math.max(0, view.top), bottom = Math.min(innerHeight, view.bottom);
+				const x = view.left + view.width / 2, y = (top + bottom) / 2;
+				if (bottom <= top || !scroll.contains(document.elementFromPoint(x, y))) return false;
+				if (box.bottom > top && box.top < bottom) return figure.contains(${img}) && Boolean(${expr});
+				return { x, y, deltaY: box.top + box.height / 2 - y };
+			})()`);
+			if (state === true) return true;
+			if (state && !wheeled && isDeepStrictEqual(state, previous)) {
+				await b.call("Input.dispatchMouseEvent", { type: "mouseWheel", deltaX: 0, ...state });
+				wheeled = true;
+			}
+			previous = state;
+			return false;
+		});
+	};
+	await waitForPicture(`${img}?.src`);
+	const picture = `${img}.closest('figure')`;
+	await b.evaluate(`${img}.scrollIntoView({block:'center'})`);
+	assert.ok(await b.evaluate(`!${img}.complete`), "the synthetic download is delayed after URL resolution");
+	assert.match(await b.evaluate(status(picture)) ?? "", /Loading image/);
+	const clip = `document.querySelector('[data-genui-media] video[aria-label="Project clip"]')`;
+	await wait(`(document.querySelector('figure[data-genui-media="video"]')?.scrollIntoView({block:'center'}), ${clip}?.src)`);
+	assert.ok(await b.evaluate(`${clip}.readyState === 0`));
+	assert.match(await b.evaluate(status(`${clip}.closest('figure')`)) ?? "", /Loading video/);
+	const viewerButton = `${clip}.closest('figure').querySelector('button')`;
+	await b.evaluate(`${clip}.focus()`);
+	assert.ok(await b.evaluate(`${clip}.controls && ${clip} === document.activeElement`), "native controls are reachable without metadata");
+	for (let i = 0; i < 10 && !await b.evaluate(`${viewerButton} === document.activeElement`); i++) {
+		for (const type of ["keyDown", "keyUp"]) {
+			await b.call("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
+		}
+	}
+	assert.ok(await b.evaluate(`(() => {
+		const control = ${viewerButton};
+		if (!control || control.disabled || control !== document.activeElement) return false;
+		const box = control.getBoundingClientRect();
+		return control.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)) &&
+			${clip}.paused && ${clip}.readyState === 0;
+	})()`), "Tab reaches a visible, enabled Pi Files fallback without starting a waiting video");
+	const afterLandscape = await trackPosition(clip);
+	const afterVideo = await trackPosition(viewerButton);
+	await b.screenshot("dist/inline-loading.png");
+	await release();
+	await wait(`${img}?.naturalWidth > 0 && !${status(picture)}`);
+	assert.ok(await mediaHeight(picture) < 140, "a small image must not leave a large gutter");
+	await afterLandscape("Video below a landscape image");
 	const payload = await b.evaluate(`fetch(${img}.currentSrc).then(r=>r.arrayBuffer()).then(data=>Array.from(new Uint8Array(data)))`);
 	assert.deepEqual(Buffer.from(payload), png, "served PNG is byte-for-byte the original");
-	const clip = `document.querySelector('[data-genui-media] video[aria-label="Project clip"]')`;
-	await wait(`${clip}?.videoWidth > 0`);
-	assert.ok(await b.evaluate(`${clip}.controls && ${clip}.playsInline && !${clip}.autoplay && ${clip}.paused`));
+	await wait(`${clip}?.videoWidth > 0 && !${status(`${clip}.closest('figure')`)}`);
+	await afterVideo("File viewer below a video");
+	assert.ok(await b.evaluate(`${clip}.controls && ${clip}.playsInline && !${clip}.autoplay && ${clip}.paused && ${clip}.currentTime === 0`));
+	await b.evaluate(`${img}.scrollIntoView({block:'center'})`);
+	await b.screenshot("dist/inline-landscape.png");
 	await b.evaluate(`${clip}.scrollIntoView({block:'center'}); ${clip}.muted=true; void ${clip}.play()`);
 	await wait(`${clip}.currentTime > 0.1`);
 	await b.evaluate(`${clip}.pause()`);
 	const bytes = await b.evaluate(`fetch(${clip}.currentSrc).then(r=>r.arrayBuffer()).then(data=>Array.from(new Uint8Array(data)))`);
 	assert.deepEqual(Buffer.from(bytes), movie, "served video is byte-for-byte the original");
-	const fallback = `[...document.querySelectorAll('[data-genui-media]')].find(x=>x.querySelector('figcaption').textContent==='Unsupported bytes')`;
+	const fallback = `[...document.querySelectorAll('[data-genui-media]')].find(x=>x.querySelector('figcaption').textContent.startsWith('Unsupported bytes'))`;
 	await b.evaluate(`${fallback}.scrollIntoView({block:'center'})`);
-	await wait(`${fallback}.textContent.includes('Open in file viewer') && ${fallback}.textContent.includes('Inline preview unavailable.')`);
+	await wait(`${fallback}.textContent.includes('Open in file viewer')`);
+	assert.match(await b.evaluate(`${fallback}.innerText`), /browser.*image/i);
+	await b.screenshot("dist/inline-decode-error.png");
+	const press = async (figure, text) => {
+		await b.evaluate(`[...${figure}.querySelectorAll('button')].find(el => el.textContent === '${text}').focus()`);
+		await b.enter();
+	};
+	const pane = `document.querySelector('[data-files-pane-file]')`;
+	await press(fallback, "Open in file viewer");
+	await wait(`${pane}?.getAttribute('data-files-pane-file') === ${JSON.stringify(corrupt)}`);
+	await t.open(targetPath([pi, session], { kind: "workspace", workspace: session }));
+	await wait(`(${fallback}?.scrollIntoView({block:'center'}), !${pane} && ${fallback}?.textContent.includes('Open in file viewer'))`);
+	await b.evaluate(`(() => {
+		const [open, retry] = ${fallback}.querySelectorAll('button');
+		open.click();
+		retry.click();
+	})()`);
+	await wait(`${fallback}?.textContent.includes('Open in file viewer') && !${fallback}.querySelector('button').disabled`);
+	assert.ok(await b.evaluate(`!${pane}`), "retry cancels a pending viewer open");
+	await press(fallback, "Retry preview");
+	await wait(`${fallback}.textContent.includes('Open in file viewer') && !${fallback}.querySelector('button').disabled`);
+	assert.ok(await b.evaluate(`document.activeElement.innerText === 'Retry preview'`), "keyboard retry stays reachable after another failure");
+	await rename(corrupt, corrupt + ".backup");
+	await symlink(outside, corrupt);
+	await press(fallback, "Open in file viewer");
+	await wait(`${fallback}?.textContent.includes('Inline preview unavailable.')`);
+	assert.ok(await b.evaluate(`!${fallback}.textContent.includes('Open in file viewer') && !${pane}`));
+	await b.screenshot("dist/inline-access-error.png");
+	await rm(corrupt);
+	const portrait = await b.evaluate(`(() => {
+		const canvas = document.createElement('canvas');
+		canvas.width = 280; canvas.height = 990;
+		const draw = canvas.getContext('2d');
+		draw.fillStyle = '#32705e'; draw.fillRect(0, 0, canvas.width, canvas.height);
+		return canvas.toDataURL().split(',')[1];
+	})()`);
+	await writeFile(corrupt, Buffer.from(portrait, "base64"));
+	await hold();
+	await press(fallback, "Retry preview");
+	const tall = `${fallback}.querySelector('img')`;
+	await wait(`${tall}?.src`);
+	assert.match(await b.evaluate(status(fallback)) ?? "", /Loading image/);
+	const reserved = await mediaHeight(fallback);
+	const notes = `[...document.querySelectorAll('button, a, [role="button"], [role="link"]')].find(el => el.textContent.includes("notes.md"))`;
+	await b.evaluate(`${notes}.scrollIntoView({block:'center'})`);
+	const afterPortrait = await trackPosition(notes);
+	await b.screenshot("dist/inline-portrait-loading.png");
+	await release();
+	await wait(`${tall}?.naturalHeight === 990 && !${status(fallback)}`);
+	const shown = await mediaHeight(fallback);
+	await afterPortrait("Notes link below a portrait image");
+	assert.ok(reserved >= 120 && shown < 140 && Math.abs(shown - reserved) <= 1, `A portrait moved from ${reserved}px to ${shown}px`);
+	assert.ok(await b.evaluate(`(() => {
+		const image = ${tall};
+		const { width, height } = image.getBoundingClientRect();
+		return height <= innerHeight * .25 + 1 && Math.abs(width - height * image.naturalWidth / image.naturalHeight) < 1;
+	})()`), "the compact picture retains the full portrait aspect ratio");
+	assert.ok(await b.evaluate(`document.activeElement === ${tall}.closest('button')`), "focus follows the recovered image");
+	await b.screenshot("dist/inline-portrait.png");
+	console.log(`Long-caption portrait on a 320x640 phone: ${reserved}px before loading, ${shown}px after.`);
 	assert.ok(await b.evaluate(`document.body.innerText.includes('notes.md') && document.querySelectorAll('[data-genui-media]').length === 3`));
 	assert.equal((await readdir(uploads).catch(error => { if (error.code === "ENOENT") return []; throw error; })).length, 0);
+	await b.enter();
+	const full = `${pane}?.querySelector('[data-files-image]')`;
+	await wait(`${pane}?.getAttribute('data-files-pane-file') === ${JSON.stringify(corrupt)} && ${full}?.naturalHeight === 990`);
+	await b.settled("[data-files-picture-open]");
+	await b.evaluate(`document.querySelector('[data-files-picture-open]').focus()`);
+	await b.enter();
+	await wait(`document.querySelector('[data-files-viewer] img')?.naturalHeight === 990`);
+	await b.settled("[data-files-viewer]");
+	await b.screenshot("dist/inline-portrait-full.png");
+	await b.escape();
+	await t.open(targetPath([pi, session], { kind: "workspace", workspace: session }));
+	await waitForPicture(`!${pane} && ${img}?.naturalWidth > 0`);
 	await rename(image, image + ".fixture-backup");
 	await symlink(outside, image);
 	await assert.rejects(resolve(client), "a previously registered file replaced by a symlink is refused");
+	await b.evaluate(`${img}.closest('button').click()`);
+	const firstFigure = `document.querySelector('[data-genui-media]')`;
+	await wait(`${firstFigure}?.textContent.includes('Inline preview unavailable.')`);
+	assert.ok(await b.evaluate(`!${img} && !${pane}`));
 	await rm(image);
 	await rename(image + ".fixture-backup", image);
+	await press(firstFigure, "Retry preview");
+	await wait(`${img}?.naturalWidth > 0`);
 	const moved = join(server.home, "other-project");
 	await mkdir(moved);
 	await client.root(async ctx => withTicks(await ctx.get(AgentKind.contract, { workspace: session, thing: agent }), "configure")
 		.moveLocation({ conversation: "1", location: { machine, folder: moved } }, ctx), context);
 	await assert.rejects(resolve(client), "a working-folder change invalidates the registration");
 	await wait(`!${img}`);
+	assert.deepEqual(b.errors, []);
 	console.log("Verified actual worker tool + inline original PNG/video bytes and mobile playback; file fallback; viewer access and registration denial; session, conversation, machine, forged ref, kind, outside, symlink and move checks; no uploads written.");
 } finally {
+	if (home === undefined) delete process.env.HOME;
+	else process.env.HOME = home;
 	await t?.close(context);
 	await rm(root, { recursive: true, force: true });
 }
