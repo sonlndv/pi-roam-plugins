@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { allowInlineForReader } from "./inline-display-fixture.mjs";
 import { cp, mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { mock } from "node:test";
@@ -59,9 +60,16 @@ function controls(b) {
 		assert.ok(await b.evaluate(`${expr}===document.activeElement`), goal);
 		await b.enter();
 	}
+	async function reveal(figure) {
+		const details = `${figure}?.querySelector('details')`;
+		await wait(`(${figure}?.scrollIntoView({block:'center'}), ${details}?.querySelector('summary'))`, "Private choice disclosure is available");
+		if (!await b.evaluate(`${details}.open`)) await press(`${details}.querySelector('summary')`, "Choose your own file…");
+		await wait(`${details}.open`, "Private actions are deliberately revealed");
+	}
 	async function choose(figure, ...entries) {
-		await wait(`(${figure}?.scrollIntoView({block:'center'}), ${action(figure, "Review…")})`, "Review is available");
-		await press(action(figure, "Review…"), "Review the request");
+		await reveal(figure);
+		await wait(`(${figure}?.scrollIntoView({block:'center'}), ${action(figure, "Choose a file…")})`, "Review is available");
+		await press(action(figure, "Choose a file…"), "Review the request");
 		await wait(picker, "Native file picker");
 		await b.settled("[data-sheet-frame]");
 		await wait(`document.activeElement.closest('[data-sheet-frame]')`, "Native picker has keyboard focus");
@@ -80,7 +88,7 @@ function controls(b) {
 		assert.ok(await b.evaluate(`!!${item}`), "Media access is available without opening a request");
 		await press(item, "Manage session media");
 	}
-	return { wait, press, choose, pick, manage };
+	return { wait, press, reveal, choose, pick, manage };
 }
 
 async function checkImageBytes(browser, element, file) {
@@ -160,7 +168,7 @@ async function openReader(reader, path) {
 			}
 		};
 	}` });
-	await tab.open(origin + path);
+	await allowInlineForReader(tab, url => tab.open(origin + url), path, "/");
 	return tab;
 }
 
@@ -193,7 +201,7 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 	t = await openPage({ plugins: [plugin, fixture, TEST_MODEL_PROVIDER], as: owner, viewport: DESKTOP, idleMs: 30_000 }, context);
 	const { browser: b, server, as } = t;
 	process.env.HOME = server.home;
-	const { wait, press, choose, pick, manage } = controls(b);
+	const { wait, press, reveal, choose, pick, manage } = controls(b);
 	const project = join(server.home, "project");
 	const folder = join(server.home, "outside-gallery");
 	await mkdir(project);
@@ -225,7 +233,7 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 	await t.open(path);
 	await manage();
 	await wait(`document.body.innerText.includes('No active media access')`, "No blanket permission exists");
-	await t.open(path);
+	await allowInlineForReader(b, t.open, path);
 	const client = await server.client(as, context);
 	async function turn(name, script) {
 		const provider = await testModelProvider(server, { workspace: pi, by: as, name, script }, context);
@@ -251,7 +259,7 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 		return match[0];
 	});
 	await turn("Show requests", [fences.slice(0, 4).join("\n\n")]);
-	await wait(`(${photo}?.scrollIntoView({block:'center'}), ${action(photo, "Review…")})`, "The request offers review");
+	await wait(`(${photo}?.scrollIntoView({block:'center'}), ${photo}?.querySelector('details:not([open]) summary'))`, "Unbound requests quietly offer an optional private choice");
 	assert.ok(await b.evaluate(`!document.querySelector('figure :is(img,video)')`), "A request grants nothing on render");
 	await choose(photo, "outside-gallery", "original.png");
 	await wait(action(review, "Allow once"), "File confirmation");
@@ -259,7 +267,7 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 	assert.ok(await b.evaluate(`${review}.textContent.includes(${JSON.stringify(image)}) && ${review}.textContent.includes('This device')`), "Resolved file and machine");
 	assert.ok(await b.evaluate(`!${row("Ends")} && !${imageEl}`), "No permission or time limit before opting in");
 	await press(action(review, "Cancel"), "Abandon draft");
-	await wait(`!${review} && document.activeElement===${action(photo, "Review…")}`, "Return focus on cancel");
+	await wait(`!${review} && document.activeElement===${action(photo, "Choose a file…")}`, "Return focus on cancel");
 	await choose(photo, "outside-gallery", "silent.webm");
 	await wait(`${review}?.querySelector('[role=alert]')?.textContent.includes('Selection unavailable')`, "Wrong kind cannot be approved");
 	assert.ok(!await b.evaluate(`!!${action(review, "Allow once")}`));
@@ -279,6 +287,7 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 	await press(action(review, "Cancel"), "Discard the unspent draft");
 	await b.evaluate(`${imageEl}.dispatchEvent(new Event('error'))`);
 	await wait(`${photo}.textContent.includes('Request a new preview') && !${photo}.querySelector('button')`, "No retry for a spent one-time link");
+	await reveal(declined);
 	await press(action(declined, "Deny"), "Deny the other request");
 	await wait(`${declined}.textContent.includes('denied') && !${declined}.querySelector('button')`, "Denial is terminal");
 	await b.reload();
@@ -349,7 +358,7 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 	assert.ok(await tab.evaluate(`${cancel}===document.activeElement`), "Late confirmation must not take focus from Cancel");
 	assert.ok(await tab.evaluate(`!${coveredImage}`), "No preview without a new file selection or approval");
 	await tab.enter();
-	const returned = `!${review} && !${coveredImage} && ${action(another, "Review…")}===document.activeElement`;
+	const returned = `!${review} && !${coveredImage} && ${action(another, "Choose a file…")}===document.activeElement`;
 	await other.wait(returned, "Cancel returns to the unissued request");
 	await other.wait(`(${clip}?.scrollIntoView({block:'center'}), ${videoEl}?.videoWidth > 0)`, "Session preview reopens in another tab");
 	await other.wait(`${photo}?.textContent.includes('One-time preview used') && !${imageEl}`, "No access to one-time bytes in another tab");
@@ -447,7 +456,7 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 		await shot(b, `phone-${name}`);
 	}
 	await press(action(review, "Cancel"), "Abandon phone draft");
-	await wait(`!${review} && document.activeElement===${action(long, "Review…")}`, "Phone focus after cancel");
+	await wait(`!${review} && document.activeElement===${action(long, "Choose a file…")}`, "Phone focus after cancel");
 	console.log("Verified a file outside Home and 320px dark review at 200% text, long path, full duration, reachable actions and focus.");
 	await b.size(DESKTOP);
 	await b.colorScheme("light");
@@ -523,9 +532,11 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 	await b.evaluate(`void(window.oldImage=${restored}.currentSrc)`);
 	await rename(replace, replace + ".moved");
 	await tab.evaluate(`window.dropResponses=true`);
+	await other.reveal(long);
 	await other.press(action(long, "Deny"), "Refresh access after moving a granted image");
 	await wait(action(changed, "Check again"), "Re-inspection discarded the missing file");
-	const otherControl = action(dropped, "Review…");
+	await other.reveal(dropped);
+	const otherControl = action(dropped, "Choose a file…");
 	await tab.evaluate(`${otherControl}.focus(); flush()`);
 	await other.wait(`${long}.textContent.includes('denied')`, "Delayed reply delivered");
 	assert.ok(await tab.evaluate(`document.activeElement===${otherControl}`), "A late decision cannot take focus from another control");
@@ -581,7 +592,7 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 	try {
 		const newViewer = await person(server, { name: "Viewer without uploads", in: [session], role: "viewer" }, context);
 		noUploads = await openReader(newViewer, path);
-		await controls(noUploads).wait(action(long, "Review…"), "Read access loaded without uploads");
+		await controls(noUploads).wait(`${long}?.querySelector('details:not([open]) summary')`, "Read access loaded without uploads");
 		assert.ok(missing, "The original SDK lookup really omitted the uploads location");
 	} finally { omitUploads.mock.restore(); }
 	const third = controls(noUploads);

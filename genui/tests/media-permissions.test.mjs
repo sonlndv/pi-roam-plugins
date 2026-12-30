@@ -13,14 +13,19 @@ import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
 import { AgentKind, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { owner, person, testServer } from "@earendil-works/pi-roam/v1/testing";
 import { withChordHost } from "@earendil-works/pi-roam/v1/worker";
+import { InlineDisplay } from "../media-display.ts";
 import { MediaPermissions, RegisterMediaRequest } from "../media-permissions.ts";
 import { PermissionStore } from "../media-permission-store.ts";
 import { readMedia } from "../media.ts";
 import { extension } from "./authored.mjs";
 
 let plugin, server, as, cwd, pi, session, other, machine, worker, reader, image, folder;
-const call = (client, contract, action, args, workspace = session) => client.root(async ctx =>
-	(await ctx.get(contract, { workspace }))[action](args, ctx), context);
+// Old private-file assertions still exercise the real file checks with an explicit one-view display intent.
+const call = (client, contract, action, args, workspace = session) => client.root(async ctx => {
+	const input = contract === MediaPermissions && (action === "issue" || action === "reopen")
+		? { display: { revision: 0, mode: "once-in-view" }, ...args } : args;
+	return (await ctx.get(contract, { workspace }))[action](input, ctx);
+}, context);
 const query = (kind = "image") => ({ id: uuidv7(), conversation: "1", kind });
 
 const read = (action, args) => call(reader, MediaPermissions, action, args);
@@ -630,11 +635,70 @@ test("archive and restart retain a session binding; permanent removal erases bot
 	expect((await invoke("reopen", q)).grant).toEqual(grant);
 	expect((await stored()).decision.status).toBe("active");
 	expect(await policies()).toBe(1);
+	const temporary = await person(server, { name: "Reader of removed session", in: [other], role: "viewer" }, context);
+	const displayReader = await signedIn(temporary);
+	const display = (action, input) => displayReader.root(async ctx => (await ctx.get(InlineDisplay, {}))[action](input, ctx));
+	await display("choose", { expectedRevision: 0, mode: "allowed", end: "takeBack" });
 	await change("removeWorkspace");
 	await expect.poll(policies, { timeout: 5000 }).toBe(0);
+	expect(await display("sync", {})).toMatchObject({ revision: 1 });
 	await expect(stored()).rejects.toThrow();
 	await expect(invoke("reopen", q)).rejects.toThrow();
 	await expect(server.host.root(async ctx => (await ctx.get(PermissionStore, {}))
 		.register({ workspace: other, target: q }, ctx), context)).rejects.toThrow(/unavailable/i);
 	await expect(stored()).rejects.toThrow();
 }, 60_000);
+
+test("blocking display before private issuance leaves the claim unspent", async () => {
+	const q = await request();
+	const { reviewId } = await read("prepare", { ...q, file: image, version: 0 });
+	const decide = (mode, expectedRevision) => reader.root(async ctx =>
+		(await ctx.get(InlineDisplay, {})).choose(mode === "allowed"
+			? { mode, expectedRevision, end: "takeBack" } : { mode, expectedRevision }, ctx));
+	await decide("allowed", 0);
+	const issue = (id, revision) => reader.root(async ctx => (await ctx.get(MediaPermissions, { workspace: session })).issue({
+		reviewId: id, mode: "once", display: { mode: "allowed", revision },
+	}, ctx));
+	const outcome = await duringFileCheck(() => issue(reviewId, 1), () => decide("blocked", 1));
+	expect(outcome).toBe("rejected");
+	expect(await read("inspect", q)).toEqual({ status: "pending", version: 0 });
+	await decide("allowed", 2);
+	const fresh = await read("prepare", { ...q, file: image, version: 0 });
+	const lost = await duringFileCheck(() => issue(fresh.reviewId, 3), async () => {
+		expect(await read("inspect", q)).toEqual({ status: "used", version: 1 });
+		await decide("blocked", 3);
+	}, true);
+	expect(lost).toBe("rejected");
+	expect(await read("inspect", q)).toEqual({ status: "used", version: 1 });
+	await decide("allowed", 4);
+	await expect(issue(fresh.reviewId, 5)).rejects.toThrow();
+});
+
+test("global display expiry at the commit fence rejects a still-fresh private review", async () => {
+	const guest = await person(server, { name: "Reader near display deadline", in: [session], role: "viewer" }, context);
+	const client = await signedIn(guest);
+	const q = await request();
+	const file = join(cwd, "display-deadline.png");
+	await cp(image, file);
+	const timed = await client.root(async ctx => (await ctx.get(InlineDisplay, {})).choose({
+		expectedRevision: 0, mode: "allowed", end: "minutes",
+	}, ctx));
+	const clock = vi.spyOn(Date, "now").mockReturnValue(timed.until - 10);
+	try {
+		const review = await call(client, MediaPermissions, "prepare", { ...q, file, version: 0 });
+		const store = server.host.store;
+		const original = store.commit.bind(store);
+		let fenceHit = false;
+		const staged = vi.spyOn(store, "commit").mockImplementationOnce((writes, fence, ctx) => {
+			fenceHit = writes.some(write => write.order === "check");
+			clock.mockReturnValue(timed.until);
+			return original(writes, fence, ctx);
+		});
+		try {
+			await expect(call(client, MediaPermissions, "issue", { mode: "once", reviewId: review.reviewId,
+				display: { revision: timed.revision, mode: "allowed" } })).rejects.toThrow();
+			expect(fenceHit).toBe(true);
+		} finally { staged.mockRestore(); }
+		expect(await call(client, MediaPermissions, "inspect", q)).toEqual({ status: "pending", version: 0 });
+	} finally { clock.mockRestore(); }
+});

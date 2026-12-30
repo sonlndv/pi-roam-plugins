@@ -1,11 +1,14 @@
+import { InlineDisplaySettings } from "./media-display-controls.tsx";
 import { Button } from "@earendil-works/elanor-react";
 import type { SessionId } from "@earendil-works/pi-roam/v1";
-import { useAction } from "@earendil-works/pi-roam/v1/web";
+import { plugin, useAction } from "@earendil-works/pi-roam/v1/web";
 import { useMachines } from "@earendil-works/pi-roam/v1/web/environments";
 import { useRef } from "react";
 import type { MediaGrant } from "./media-permissions.ts";
 import { useMediaAccess, type Permissions } from "./media-watch.ts";
 import styles from "./media.module.css";
+
+export const MediaAccessPart = plugin("son.genui").sidePart<undefined>("media-access");
 
 export function restoreMediaFocus(target: HTMLElement | null) {
 	const active = document.activeElement;
@@ -43,15 +46,14 @@ export function MediaAccess({ session }: { session: SessionId }) {
 	const access = useMediaAccess(session);
 	const machines = useMachines(session);
 	const heading = useRef<HTMLHeadingElement>(null);
-	if (!access.api) return <p role="status">{access.message}</p>;
-	const { grants, api } = access;
 	const rows = machines.kind === "ready" ? machines.rows : [];
 	return (
 		<section className={styles.manager} data-genui-access="">
+			<InlineDisplaySettings surface="media-access" />
 			<h2 ref={heading} tabIndex={-1}>Your media access in this session</h2>
-			{grants.length === 0 ? <span role="status">No active media access.</span> : <>
+			{!access.api ? <p role="status">{access.message}</p> : access.grants.length === 0 ? <span role="status">No active media access.</span> : <>
 				<span>Taking access back stops new previews. Video links already issued may work for up to an hour.</span>
-				{grants.map(grant => <GrantDetails key={grant.id} grant={grant} api={api}
+				{access.grants.map(grant => <GrantDetails key={grant.id} grant={grant} api={access.api}
 					machine={rows.find(row => row.machine === grant.machine)?.name || grant.machine}
 					onWithdraw={() => restoreMediaFocus(heading.current)} />)}
 			</>}

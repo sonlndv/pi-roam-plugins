@@ -64,13 +64,60 @@ try {
 			.submit({ parts: ["Show the fixture."], whenBusy: "followUp", requestId: uuidv7() }, ctx);
 	}, context);
 	await t.open(targetPath([pi, session], { kind: "workspace", workspace: session }));
-	const wait = async expr => {
+	const wait = async (expr, probe) => {
 		for (let i = 0; i < 130; i++) {
-			if (await b.evaluate(`Boolean(${expr})`)) return;
+			if (probe ? await probe() : await b.evaluate(`Boolean(${expr})`)) return;
 			await new Promise(resolve => setTimeout(resolve, 80));
 		}
 		throw new Error(`Timed out: ${expr}\n${(await b.text("body")).slice(-1700)}`);
 	};
+	const inline = '[data-genui-inline-setting="inline"]';
+	async function showInlinePrompt() {
+		let previous;
+		const wheeled = new Set();
+		await wait("The inline display prompt", async () => {
+			const state = await b.evaluate(`(() => {
+				const choice = document.querySelector(${JSON.stringify(inline + ' [data-inline-display-action="once"]')});
+				const target = choice ?? document.querySelector('[data-genui-media]');
+				const scroll = target?.closest('[data-transcript-scroller]');
+				if (!scroll) return false;
+				const view = scroll.getBoundingClientRect(), box = target.getBoundingClientRect();
+				const x = view.left + view.width / 2, y = (Math.max(view.top, 0) + Math.min(view.bottom, innerHeight)) / 2;
+				if (!scroll.contains(document.elementFromPoint(x, y))) return false;
+				const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+				if (choice?.contains(hit) && !choice.disabled) return true;
+				return { x, y, deltaY: box.top + Math.min(40, box.height / 2) - y, forChoice: !!choice };
+			})()`);
+			if (state === true) return true;
+			if (state && !wheeled.has(state.forChoice) && JSON.stringify(state) === JSON.stringify(previous)) {
+				const { forChoice, ...wheel } = state;
+				await b.call("Input.dispatchMouseEvent", { type: "mouseWheel", deltaX: 0, ...wheel });
+				wheeled.add(forChoice);
+			}
+			previous = state;
+			return false;
+		});
+	}
+	await showInlinePrompt();
+	assert.equal(await b.evaluate(`document.querySelectorAll(${JSON.stringify(inline)}).length`), 1);
+	assert.ok(await b.evaluate(`!document.querySelector('[data-genui-media] :is(img,video)')`), "No media element before display consent");
+	assert.ok(await b.evaluate(`!performance.getEntriesByType('resource').some(r => r.initiatorType === 'video' || (r.initiatorType === 'img' && r.name.includes('12345678-picture'))) `), "No original transfer or video metadata before consent");
+	await b.click(`${inline} [data-inline-display-action="once"]`);
+	await wait(`document.querySelector('[data-genui-media] img')?.naturalWidth > 0`);
+	await b.reload();
+	await showInlinePrompt();
+	assert.ok(await b.evaluate(`!document.querySelector('[data-genui-media] :is(img,video)')`), "Once cannot replay on reload");
+	const prefs = '[data-genui-inline-setting="preferences"]';
+	const personalSettings = targetPath([pi, session], { kind: "workspace", workspace: session });
+	await t.open(personalSettings + (personalSettings.includes("?") ? "&" : "?") + "modal=pi.chrome.me/inline-media");
+	await wait(`document.querySelector(${JSON.stringify(prefs)})?.innerText.includes('For you in all chats and projects on this Pi')`);
+	await b.click(`${prefs} [data-inline-display-action="allow"]`);
+	await wait(`document.querySelector(${JSON.stringify(prefs)})?.innerText.includes('On for you across this Pi until')`);
+	await t.open(personalSettings);
+	await b.click("[data-coding-add]");
+	await b.click('[data-coding-add-item$="media-access"]');
+	await wait(`document.querySelector('[data-genui-inline-setting="media-access"]')?.innerText.includes('On for you across this Pi until')`);
+	await t.open(personalSettings);
 	const picture = `document.querySelector('[data-genui-media] img[alt="Test image"]')`;
 	const movie = `document.querySelector('[data-genui-media] video')`;
 	const figure = label => `[...document.querySelectorAll('[data-genui-media]')].find(el=>el.querySelector('figcaption').textContent===${JSON.stringify(label)})`;
@@ -88,7 +135,28 @@ try {
 	await wait(`document.querySelector('[data-files-picture-open]')`);
 	await t.open(targetPath([pi, session], { kind: "workspace", workspace: session }));
 	await wait(figure("Silent video"));
-	await wait(`(${figure("Silent video")}.scrollIntoView({block:'center'}), ${movie}?.videoWidth > 0)`);
+	// The first transcript layout can pin away repeated programmatic scrolls.
+	let wheel, previous;
+	await wait("Visible and decoded inline video", async () => {
+		const state = await b.evaluate(`(() => {
+			const target = ${figure("Silent video")};
+			const scroll = target?.closest('[data-transcript-scroller]');
+			if (!scroll) return false;
+			const view = scroll.getBoundingClientRect(), box = target.getBoundingClientRect();
+			const top = Math.max(0, view.top), bottom = Math.min(innerHeight, view.bottom);
+			const x = view.left + view.width / 2, y = (top + bottom) / 2;
+			if (bottom <= top || !scroll.contains(document.elementFromPoint(x, y))) return false;
+			if (box.bottom > top && box.top < bottom) return target.contains(${movie}) && ${movie}.videoWidth > 0;
+			return { x, y, deltaY: box.top + box.height / 2 - y };
+		})()`);
+		if (state === true) return true;
+		if (state && !wheel && JSON.stringify(state) === JSON.stringify(previous)) {
+			await b.call("Input.dispatchMouseEvent", { type: "mouseWheel", deltaX: 0, ...state });
+			wheel = true;
+		}
+		previous = state;
+		return false;
+	});
 	assert.ok(await b.evaluate(`${movie}.controls && ${movie}.playsInline && !${movie}.autoplay && ${movie}.paused && ${movie}.currentTime === 0`));
 	await b.evaluate(`${movie}.scrollIntoView({block:'center'})`);
 	assert.ok(await b.evaluate(`(() => {

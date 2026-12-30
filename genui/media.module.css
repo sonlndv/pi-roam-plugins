@@ -89,7 +89,7 @@
 .preview, .preview :is(video, button) {
 	scroll-margin-block-end: calc(var(--transcript-dock-overlap, 0px) + 3rem);
 }
-.manager, .details, .review {
+.manager, .details, .review, .displaySetting {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
 	align-content: start;
@@ -103,6 +103,30 @@
 	padding: var(--semantic-dimension-space-padding-large);
 	block-size: 100%;
 	overflow: auto;
+}
+.displaySetting { font: var(--semantic-typography-ui-secondary); }
+.displaySetting :is(span, strong) { overflow-wrap: anywhere; }
+/* PickRow portals the phone sheet. Identify only this picker by its title. */
+[data-pick-sheet]:has(.displayDurationTitle) [data-pick-option] {
+	grid-template-columns: minmax(0, 1fr) max-content;
+	padding-block: var(--semantic-dimension-space-padding-small);
+}
+[data-pick-sheet]:has(.displayDurationTitle) [data-pick-option] > span:first-child {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+.displayStatus { font: var(--semantic-typography-ui-secondary); }
+.displayStatus button { margin-inline-start: var(--semantic-dimension-space-gap-small); }
+.privateChoice summary { cursor: pointer; margin-block-end: var(--semantic-dimension-space-gap-small); }
+.privateChoice summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.srOnly {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	padding: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
 }
 .manager h2 { font: inherit; font-weight: 600; margin: 0; }
 .manager .details {

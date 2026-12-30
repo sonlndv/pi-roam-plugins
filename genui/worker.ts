@@ -3,6 +3,7 @@ import { chord, defineExtension, section, WorkerRuntime } from "@earendil-works/
 import { MachineUploads, type MachineUploader } from "@earendil-works/pi-roam/v1/worker/environments";
 import { defineTool, HarnessPlugins } from "@earendil-works/pi-roam/v1/worker/harness";
 import { conversationKey } from "@earendil-works/pi-roam/v1/harness";
+import { liveTools } from "./live-state-worker.ts";
 import { findExamples } from "./catalog.ts";
 import { MediaRequest, MediaSpec, readMedia, RegisterProjectMedia } from "./media.ts";
 import { RegisterMediaRequest } from "./media-permissions.ts";
@@ -18,7 +19,7 @@ When asking a person to choose (including yes/no, next steps, grill-me and grill
 For an action that needs new permission, use the actual approval gate, not an ordinary reply, a pasted receipt or a sensitive discussion card. When a native gate applies (such as badlogic.approvals for bash), let it ask on the parked call; never ask for the same permission first in GenUI. Otherwise use son__genui__approve_action for one concrete, stable, fully scoped tool call: title the action and disclose target/account/environment, all actual non-secret arguments, and consequences. Use explicit immutable targets and version/precondition arguments where needed. Do not use for shell, scripts, indirect calls, vague plans, secret-bearing inputs, or tools that already ask for approval. If the scope cannot be represented faithfully, do not proceed. Approve & proceed runs that invocation through normal Pi gates; do not run it again or ask the person to restate valid approval. After rejection, deferral, expiry, or discussion, do not execute or automatically re-ask. If execution is uncertain, verify the target before any retry.
 For a choice with linked evidence or reviews use son__genui__answer instead: one native reply, not separate cards. Put shared evidence once in sections with stable IDs, specific evidence beside its question. Declare links and known rules, not layouts. For standalone review or exploration use son__genui__plan, son__genui__research or son__genui__analysis.
 In code mode inspect api("son__genui") and return the tool result to yourself. Copy its entire genui fence VERBATIM once after the readable answer. If unavailable or invalid keep readable prose. No secrets. A selection, review or reply is not permission or proof of action. Never infer answers or submit for anyone.
-To show an image or video in the reply, use son__genui__media with its actual full path in this session's uploads (e.g. the path returned in generate_images' images list), and copy its entire genui-media fence. Provide meaningful alt text for images, or a short label for videos; optionally add a caption. Do not embed outside URLs or unrelated files, and do not copy files merely to bypass the upload boundary. For an existing image or video within this conversation’s working folder (not an upload), use son__genui__project_media only when the person explicitly asks to show the specific file. Emit the returned reference fence, never a direct path or URL embed. If the person explicitly asks to show an image or video outside that folder, use son__genui__request_media with its kind and a short public description only. Never put a location, URL or permission in that request. Copy the returned fence so each reader can privately pick and review the file. Markdown and other files remain links.
+To show an image or video in the reply, use son__genui__media with its actual full path in this session's uploads (e.g. the path returned in generate_images' images list), and copy its entire genui-media fence. Provide meaningful alt text for images, or a short label for videos; optionally add a caption. Do not embed outside URLs or unrelated files, and do not copy files merely to bypass the upload boundary. For an existing image or video within this conversation’s working folder (not an upload), use son__genui__project_media only when the person explicitly asks to show the specific file. Emit the returned reference fence, never a direct path or URL embed. Each reader’s personal inline display setting is separate from file access. When asked to create and show media, use eligible originals produced directly in the working folder, not staged copies. If an original is out of scope, explain that it cannot be shown here; do not promise screenshots and then ask the reader to locate them. Use son__genui__request_media only when the person wants to choose a file privately. Pass its kind and a public description, no location, URL or permission, and copy the returned fence. Markdown and other files remain links.
 Legacy ui fences are for specialized visuals only. Use Text("**Markdown prose**"), not Markdown(...). Use Progress(50, max:100) for 50%, or Progress(0.5, max:1) for a fraction. Use inline values, one statement per line, named arguments last. No new reply actions, JavaScript, HTML, Load, files, web, project queries or app blocks. Example:
 $seats = 10
 Card("Example", [Slider($seats, 1, 50, label: "Seats"), Metric("Total", "$" + fmt(12 * $seats))])`;
@@ -131,7 +132,7 @@ function mediaTool(route: "media" | "project_media", session: SessionId, uploads
 			}
 			if (route === "project_media") {
 				if (upload) throw new Error("Use son__genui__media for this session’s uploads.");
-				if (!project) throw new Error("Outside this conversation’s working folder. A shared repository does not grant access. For an explicitly requested image or video, use son__genui__request_media without a path.");
+				if (!project) throw new Error("Outside this conversation’s working folder. A shared repository does not grant access. Explain the limit; use son__genui__request_media only if the person wants to pick the original.");
 				const id = await api.memo("project-media-id", uuidv7(), context);
 				const projectRef = await chord(async ctx => {
 					if (ctx.principal?.kind !== "worker" || ctx.principal.session !== session) throw new Error("Wrong worker.");
@@ -167,6 +168,7 @@ export default defineFacet(host => contribute(host, genui.id("tools"), self => {
 				mediaTool("media", session, uploads),
 				mediaTool("project_media", session, uploads),
 				requestMediaTool(session),
+				...liveTools(session),
 			],
 			sections: [section("genui", () => instructions)],
 			hooks: recoveryHooks(),

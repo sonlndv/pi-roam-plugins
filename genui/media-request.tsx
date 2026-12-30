@@ -1,10 +1,12 @@
 import { Button } from "@earendil-works/elanor-react";
+import { withAbortSignal } from "@earendil-works/pi-roam/v1";
 import type { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import { Files } from "@earendil-works/pi-roam/v1/files";
 import { useAction, useHeld, useMe, useSheet } from "@earendil-works/pi-roam/v1/web";
 import { useMachines } from "@earendil-works/pi-roam/v1/web/environments";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { GrantDetails, restoreMediaFocus } from "./media-access.tsx";
+import type { DisplayIntent } from "./media-display.ts";
 import type { MediaGrant, MediaInspection, MediaIssue, MediaQuery } from "./media-permissions.ts";
 import { type Permissions, useMediaAccess } from "./media-watch.ts";
 import { ReviewMedia } from "./media-review.tsx";
@@ -13,9 +15,9 @@ import type { PreviewSpec } from "./media.ts";
 import type { Target } from "./v2/target.ts";
 import styles from "./media.module.css";
 
-type Props = { spec: Extract<PreviewSpec, { requestRef: string }>; target: Target; machine: MachineId };
+type Props = { spec: Extract<PreviewSpec, { requestRef: string }>; target: Target; machine: MachineId; intent: DisplayIntent };
 
-export function MediaRequestReader({ spec, target, machine }: Props) {
+export function MediaRequestReader({ spec, target, machine, intent }: Props) {
 	const me = useMe();
 	const permissions = useMediaAccess(target.session);
 	const files = useHeld(Files, { workspace: target.session, machine }, ["access"]);
@@ -29,11 +31,12 @@ export function MediaRequestReader({ spec, target, machine }: Props) {
 		return <small role="status">Media request unavailable.</small>;
 	}
 	return <Request key={JSON.stringify([me.person, files.held.data.access])} {...permissions}
-		query={query} workspace={target.session} label={spec.label} machineName={selected.name || machine} />;
+		query={query} intent={intent} workspace={target.session} label={spec.label} machineName={selected.name || machine} />;
 }
 
 type RequestProps = {
 	api: Permissions;
+	intent: DisplayIntent;
 	workspace: Target["session"];
 	query: MediaQuery;
 	label: string;
@@ -41,7 +44,7 @@ type RequestProps = {
 	revision: number;
 	grants: readonly MediaGrant[];
 };
-type Decision = Parameters<Permissions["issue"]>[0] | "deny";
+type Decision = Omit<Parameters<Permissions["issue"]>[0], "display"> | "deny";
 type Response = { kind: "sending" | "failed" } | { kind: "issued"; issue: MediaIssue };
 
 const messages = {
@@ -52,7 +55,7 @@ const messages = {
 	revoked: "Access taken back. Review again to preview.",
 };
 
-function Request({ api, query, workspace, label, machineName, revision, grants }: RequestProps) {
+function Request({ api, query, workspace, label, machineName, revision, grants, intent }: RequestProps) {
 	const { overlap } = useAction(api);
 	const { run } = useAction(api);
 	const [inspection, inspect] = useState<MediaInspection | null>();
@@ -60,6 +63,11 @@ function Request({ api, query, workspace, label, machineName, revision, grants }
 	const [attempt, refresh] = useState(0);
 	const status = useRef<HTMLSpanElement>(null);
 	const refocus = useRef(false);
+	const working = useRef<AbortController>(null);
+	useLayoutEffect(() => {
+		const lifetime = working.current = new AbortController();
+		return () => { lifetime.abort(); };
+	}, []);
 	const busy = response?.kind === "sending";
 	useLayoutEffect(() => {
 		let cancelled = false;
@@ -77,12 +85,15 @@ function Request({ api, query, workspace, label, machineName, revision, grants }
 	}, [busy, inspection, attempt]);
 
 	async function answer(decision: Decision) {
-		if (!inspection || busy) return;
+		const active = working.current;
+		if (!inspection || busy || !active || active.signal.aborted) return;
 		respond({ kind: "sending" });
-		const result = await run(ctx => decision === "deny"
-			? api.deny({ ...query, version: inspection.version }, ctx)
-			: api.issue(decision, ctx));
-		if (result.kind === "busy") return;
+		const result = await run(ctx => {
+			const live = withAbortSignal(active.signal, ctx);
+			return decision === "deny" ? api.deny({ ...query, version: inspection.version }, live)
+				: api.issue({ ...decision, display: intent }, live);
+		});
+		if (result.kind === "busy" || active.signal.aborted) return;
 		refocus.current = true;
 		inspect(undefined);
 		respond(result.kind === "failed" ? { kind: "failed" } : result.value ? { kind: "issued", issue: result.value } : undefined);
@@ -106,14 +117,17 @@ function Request({ api, query, workspace, label, machineName, revision, grants }
 				{busy ? "Updating access…" : inspection === null ? "Media request unavailable."
 					: !state || (state === "active" && !grant) ? "Checking media access…"
 					: state === "used" && !once ? "One-time preview used. Delivery can’t be confirmed here. Request a new preview to try again."
-					: state === "pending" ? `Choose ${query.kind === "image" ? "an image" : "a video"} to preview privately.` : messages[state]}
+					: state === "pending" ? "This preview isn’t available here." : messages[state]}
 			</span>
 			{inspection === null && !busy && <Button density="compact" hierarchy="secondary" onClick={retry}>Check again</Button>}
 			{reviewable && inspection && <>
 				{response?.kind === "failed" && <span role="alert">Couldn’t confirm the change. Select the file again to review.</span>}
-				<ReviewActions key={inspection.version} {...{ api, query, workspace, machineName, busy }} version={inspection.version} answer={answer} />
+				<details className={styles.privateChoice}>
+					<summary>Choose your own file…</summary>
+					<ReviewActions key={inspection.version} {...{ api, query, workspace, machineName, busy }} version={inspection.version} answer={answer} />
+				</details>
 			</>}
-			{!busy && (once || grant) && <PrivatePreview key={inspection?.version} {...{ api, query, label, grant, receipt, retry }} />}
+			{!busy && (once || grant) && <PrivatePreview key={inspection?.version} {...{ api, query, label, grant, receipt, retry, intent }} />}
 			{grant && !busy && <GrantDetails {...{ grant, api }} onWithdraw={() => restoreMediaFocus(status.current)} />}
 		</>
 	);
@@ -130,7 +144,7 @@ function ReviewActions({ api, query, workspace, machineName, version, busy, answ
 	}
 	return (
 		<div className={styles.actions}>
-			<Button ref={review} density="compact" hierarchy="secondary" disabled={busy} onClick={show}>Review…</Button>
+			<Button ref={review} density="compact" hierarchy="secondary" disabled={busy} onClick={show}>Choose a file…</Button>
 			<Button density="compact" hierarchy="tertiary" disabled={busy} onClick={() => answer("deny")}>Deny</Button>
 			{sheet.isOpen("review") && <ReviewMedia {...{ api, workspace, machineName, query, version }} close={sheet.close}
 				issue={decision => {
@@ -142,25 +156,27 @@ function ReviewActions({ api, query, workspace, machineName, version, busy, answ
 	);
 }
 
-function PrivatePreview({ api, query, label, grant, receipt, retry }: Pick<RequestProps, "api" | "query" | "label"> & { grant?: MediaGrant; receipt?: MediaIssue; retry: () => void }) {
+function PrivatePreview({ api, query, label, grant, receipt, retry, intent }: Pick<RequestProps, "api" | "query" | "label" | "intent"> & { grant?: MediaGrant; receipt?: MediaIssue; retry: () => void }) {
 	const { overlap } = useAction(api);
 	const [url, show] = useState<string | null>();
 	const [loaded, ready] = useState(false);
 	const video = useRef<HTMLVideoElement>(null);
+	const image = useRef<HTMLImageElement>(null);
 	const grantId = grant?.id;
 	useLayoutEffect(() => {
-		let cancelled = false;
+		const pending = new AbortController();
 		void overlap(async ctx => {
-			const result = receipt ?? (grantId ? await api.reopen(query, ctx) : undefined);
+			const result = receipt ?? (grantId ? await api.reopen({ ...query, display: intent }, withAbortSignal(pending.signal, ctx)) : undefined);
 			return result && result.grant?.id === grantId ? mediaAddress(result.url) : null;
 		}).then(result => {
-			if (!cancelled) show(result.kind === "done" ? result.value : null);
+			if (!pending.signal.aborted) show(result.kind === "done" ? result.value : null);
 		});
-		return () => { cancelled = true; };
-	}, [api, query, overlap, receipt, grantId]);
+		return () => { pending.abort(); };
+	}, [api, query, overlap, receipt, grantId, intent]);
 	useLayoutEffect(() => {
-		const player = video.current;
+		const player = video.current, picture = image.current;
 		return () => {
+			picture?.removeAttribute("src");
 			if (!player) return;
 			player.pause();
 			player.removeAttribute("src");
@@ -174,7 +190,7 @@ function PrivatePreview({ api, query, label, grant, receipt, retry }: Pick<Reque
 	return <>
 		{!loaded && <small role="status">Loading {query.kind}…</small>}
 		{url && (query.kind === "image"
-			? <img alt={label} src={url} decoding="async" onLoad={() => ready(true)} onError={() => show(null)} />
+			? <img ref={image} alt={label} src={url} decoding="async" onLoad={() => ready(true)} onError={() => show(null)} />
 			: <video ref={video} aria-label={label} src={url} controls playsInline preload="metadata" onLoadedMetadata={() => ready(true)} onError={() => show(null)} />)}
 	</>;
 }

@@ -3,6 +3,7 @@ import {
 	SessionId, str, TypedPath, union, uuidv7, type Context, type FacetHost, type PiRoamPrincipal, type Static, type Tx,
 } from "@earendil-works/pi-roam/v1";
 import { People, PersonsRemoved, Things } from "@earendil-works/pi-roam/v1/server";
+import { defaultDisplay, DisplayChoice, DisplayIntent, DisplayPolicy } from "./media-display.ts";
 import { MediaEnd, MediaGrant, MediaInspection, MediaQuery } from "./media-permissions.ts";
 import { MediaReference } from "./media.ts";
 import { genui } from "./plugin.ts";
@@ -17,6 +18,10 @@ const Requests = genui.table("media-requests", {
 const Policies = genui.table("media-policies", {
 	version: 1, columns: { ...reader, revision: int(), grants: json(Grants, { version: 1 }) }, key: ["workspace", "person"],
 });
+// Display policy and a private preview claim share one transaction owner.
+const Displays = genui.table("media-displays", {
+	version: 1, columns: { person: PersonId, policy: json(DisplayPolicy, { version: 1 }) }, key: ["person"],
+});
 const Decisions = genui.table("media-decisions", {
 	version: 1, columns: { ...reader, id: str(), decision: json(MediaInspection, { version: 1 }) }, key: ["workspace", "person", "id"],
 });
@@ -30,15 +35,23 @@ export type Choice = Static<typeof Choice>;
 export const PermissionStore = genui.local("media-permission-store", {
 	version: 1, params: {}, members: {
 		register: method(obj({ workspace: SessionId, target: MediaQuery }), MediaReference),
+		displays: queries(DisplayPolicy, { of: obj({ person: PersonId }) }),
+		readDisplay: method(obj({ person: PersonId }), DisplayPolicy),
+		chooseDisplay: method(obj({ person: PersonId, choice: DisplayChoice }), DisplayPolicy),
 		policies: queries(obj({ revision: int(), grants: Grants }), { of: Reader }),
 		inspect: method(obj({ reader: Reader, target: MediaQuery }), obj({ decision: MediaInspection, grants: Grants })),
-		decide: method(obj({ reader: Reader, target: MediaQuery, version: int(), choice: Choice }), MediaInspection),
+		decide: method(obj({ reader: Reader, target: MediaQuery, version: int(), choice: Choice, display: opt(DisplayIntent) }), MediaInspection),
 		end: method(obj({ reader: Reader, revoke: opt(MediaReference) })),
 		remove: method(obj({ workspace: SessionId })),
 	},
 });
 export const unavailable = () => forbidden("Media preview unavailable.");
 const minutes: Record<Exclude<MediaEnd, "takeBack">, number> = { minutes: 15, hour: 60, hours: 240, day: 1440, week: 10080 };
+const expiredDisplay = (policy: DisplayPolicy, now: number) => policy.until !== null && policy.until <= now;
+export function displayPermits(policy: DisplayPolicy, intent: DisplayIntent, now: number) {
+	return policy.revision === intent.revision && !expiredDisplay(policy, now) &&
+		policy.mode === (intent.mode === "allowed" ? "allowed" : "ask");
+}
 export function covers(grant: MediaGrant, target: MediaQuery, file: string) {
 	return grant.machine === target.machine && (grant.scope === "file" ? file === grant.path : !!pathBelow(grant.path, file)?.length);
 }
@@ -51,6 +64,7 @@ export function servePermissionStore(host: FacetHost<PiRoamPrincipal>) {
 		const requests = self.table(Requests);
 		const policies = self.table(Policies);
 		const decisions = self.table(Decisions);
+		const displays = self.table(Displays);
 		const people = self.get(People, {});
 		const things = self.get(Things, {});
 		// Chord forbids calls inside tx. Queue the owner check with row creation and cleanup so a late
@@ -74,8 +88,10 @@ export function servePermissionStore(host: FacetHost<PiRoamPrincipal>) {
 			await write("cleanup", ctx, tx => {
 				tx.deleteWhere(policies, row => inArray(row.person, persons));
 				tx.deleteWhere(decisions, row => inArray(row.person, persons));
+				tx.deleteWhere(displays, row => inArray(row.person, persons));
 			});
 		});
+		const displayOf = async (tx: Tx, person: PersonId) => (await tx.get(displays, { person }))?.policy ?? defaultDisplay;
 		const policyOf = async (tx: Tx, reader: Reader) => (await tx.get(policies, reader)) ?? { ...reader, revision: 0, grants: [] };
 		const inspect = async (tx: Tx, reader: Reader, target: MediaQuery) => {
 			const { id } = target;
@@ -92,6 +108,34 @@ export function servePermissionStore(host: FacetHost<PiRoamPrincipal>) {
 			return { decision, grants, policy };
 		};
 		return {
+			displays: self.queries(displays, { map: ({ policy }) => policy }, {
+				of: ({ person }) => query(Displays).where(row => eq(row.person, person)),
+			}),
+			readDisplay: async ({ person }, ctx) => {
+				const seen = await self.tx(tx => displayOf(tx, person), ctx);
+				if (!expiredDisplay(seen, epochNow())) return seen;
+				return write({ person }, ctx, async tx => {
+					const old = await displayOf(tx, person);
+					if (!expiredDisplay(old, epochNow())) return old;
+					const policy: DisplayPolicy = { revision: old.revision + 1, mode: "ask", until: null };
+					tx.check(() => { ctx.abortSignal?.throwIfAborted(); });
+					tx.put(displays, { person, policy });
+					return policy;
+				});
+			},
+			chooseDisplay: ({ person, choice }, ctx) => write({ person }, ctx, async tx => {
+				const old = await displayOf(tx, person);
+				if (choice.expectedRevision !== old.revision || expiredDisplay(old, epochNow()) || old.revision >= Number.MAX_SAFE_INTEGER - 1)
+					throw unavailable();
+				const until = choice.mode === "allowed" && choice.end !== "takeBack" ? epochNow() + minutes[choice.end] * 60_000 : null;
+				const policy = { revision: old.revision + 1, mode: choice.mode, until };
+				tx.check(() => {
+					const now = epochNow();
+					if (ctx.abortSignal?.aborted || expiredDisplay(old, now) || expiredDisplay(policy, now)) throw unavailable();
+				});
+				tx.put(displays, { person, policy });
+				return policy;
+			}),
 			register: ({ workspace, target }, ctx) => write({ workspace }, ctx, async tx => {
 				const id = target.id;
 				const old = (await tx.get(requests, { workspace, id }))?.target;
@@ -107,7 +151,10 @@ export function servePermissionStore(host: FacetHost<PiRoamPrincipal>) {
 				const { decision, grants } = await inspect(tx, reader, target);
 				return { decision, grants };
 			}, ctx),
-			decide: ({ reader, target, version, choice }, ctx) => write({ person: reader.person }, ctx, async tx => {
+			decide: ({ reader, target, version, choice, display }, ctx) => write({ person: reader.person }, ctx, async tx => {
+				const displayPolicy = choice.mode === "deny" ? undefined : await displayOf(tx, reader.person);
+				const acceptsDisplay = (now: number) => !displayPolicy || (!!display && displayPermits(displayPolicy, display, now));
+				if (!acceptsDisplay(epochNow())) throw unavailable();
 				const { decision: previous, grants, policy } = await inspect(tx, reader, target);
 				if (version !== previous.version || !canReview(previous)) throw unavailable();
 				let decision: MediaInspection;
@@ -128,7 +175,7 @@ export function servePermissionStore(host: FacetHost<PiRoamPrincipal>) {
 				// Time can pass during the machine checks or while this write waits for the commit step.
 				tx.check(() => {
 					const now = epochNow();
-					if (ctx.abortSignal?.aborted || (choice.mode !== "deny" && now >= choice.expires) ||
+					if (ctx.abortSignal?.aborted || !acceptsDisplay(now) || (choice.mode !== "deny" && now >= choice.expires) ||
 						(decision.grant?.until != null && now >= decision.grant.until)) throw unavailable();
 				});
 				tx.put(decisions, { ...reader, id: target.id, decision });

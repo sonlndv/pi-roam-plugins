@@ -34,7 +34,7 @@ type Props = {
 	query: MediaQuery;
 	version: number;
 	close: () => void;
-	issue: (decision: Parameters<Permissions["issue"]>[0]) => void;
+	issue: (decision: Omit<Parameters<Permissions["issue"]>[0], "display">) => void;
 };
 
 export function ReviewMedia(props: Props) {

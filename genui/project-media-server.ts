@@ -8,6 +8,7 @@ import { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { callerOfPrincipal, Gives, Things } from "@earendil-works/pi-roam/v1/server";
 import { MachineConnections, reachMachine, type MachineHost } from "@earendil-works/pi-roam/v1/server/environments";
 import { placeAccess, placeReachNow, reachablePath } from "@earendil-works/pi-roam/v1/server/files";
+import { requireInlineDisplay } from "./media-display-server.ts";
 import { mediaLocation, ownAgent } from "./media-location.ts";
 import { genui } from "./plugin.ts";
 import { MediaKind, MediaReference, ProjectMedia, RegisterProjectMedia, validMediaPath } from "./media.ts";
@@ -86,7 +87,8 @@ export function serveProjectMedia(host: FacetHost<PiRoamPrincipal>) {
 		const things = self.get(Things, {});
 		const connections = self.registry(MachineConnections);
 		const records = self.get(ProjectMediaStore, {});
-		return { async resolve({ id, kind }, ctx) {
+		return { async resolve({ id, kind, display }, ctx) {
+			await requireInlineDisplay(ctx, display);
 			const scope = { workspace, conversation };
 			const chosen = await mediaLocation(scope, principal, ctx);
 			const entry = await records.get({ workspace, id }, ctx);
@@ -98,6 +100,7 @@ export function serveProjectMedia(host: FacetHost<PiRoamPrincipal>) {
 			await checked(at, entry.root, entry.path, kind, ctx);
 			const path = await reachablePath(at, access, workspace, entry.path, ctx);
 			if (path !== entry.path) throw unavailable();
+			await requireInlineDisplay(ctx, display);
 			return path;
 		} };
 	}, { admit: (params, principal, self) => {

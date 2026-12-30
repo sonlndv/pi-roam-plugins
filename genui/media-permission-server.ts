@@ -4,12 +4,13 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { callerOfPrincipal, Gives } from "@earendil-works/pi-roam/v1/server";
 import { MachineConnections } from "@earendil-works/pi-roam/v1/server/environments";
+import type { DisplayIntent } from "./media-display.ts";
 import { withPreviewAccess, type PreviewAccess } from "./media-permission-access.ts";
 import { mediaLocation, ownAgent } from "./media-location.ts";
 import {
 	MediaPermissions, RegisterMediaRequest, type MediaEnd, type MediaGrant, type MediaInspection, type MediaQuery, type MediaReview,
 } from "./media-permissions.ts";
-import { canReview, covers, PermissionStore, servePermissionStore, unavailable, type Choice } from "./media-permission-store.ts";
+import { canReview, covers, displayPermits, PermissionStore, servePermissionStore, unavailable, type Choice } from "./media-permission-store.ts";
 
 type Context = Ctx<PiRoamPrincipal>;
 type Draft = MediaReview & { target: MediaQuery; version: number; signIn: string; expires: number; stamp: string };
@@ -87,12 +88,19 @@ export function serveMediaPermissions(host: FacetHost<PiRoamPrincipal>) {
 			if (latest.decision.version !== version) throw unavailable();
 			return latest;
 		};
-		const deliver = async (target: MediaQuery, file: string, decision: MediaInspection, access: PreviewAccess, stamp: string) => {
+		const requireDisplay = async (display: DisplayIntent, ctx: PreviewAccess["working"]) => {
+			if (!principal.signIn) throw unavailable();
+			const policy = await store.readDisplay({ person: reader.person }, ctx);
+			if (!displayPermits(policy, display, epochNow()) || ctx.abortSignal?.aborted) throw unavailable();
+		};
+		const deliver = async (target: MediaQuery, file: string, decision: MediaInspection, access: PreviewAccess, stamp: string, display: DisplayIntent) => {
 			const { grant, version } = decision;
 			await verify(target, version, access);
+			await requireDisplay(display, access.working);
 			const { url } = await access.files.download({ path: file, lasts: target.kind === "image" ? "once" : "hour" }, access.working);
 			if (await access.check(selection(file, grant)) !== stamp) throw unavailable();
 			await verify(target, version, access);
+			await requireDisplay(display, access.working);
 			return { url, version, file, ...(grant && { grant }) };
 		};
 		return {
@@ -130,7 +138,8 @@ export function serveMediaPermissions(host: FacetHost<PiRoamPrincipal>) {
 				drafts.set(review.reviewId, { ...review, signIn: ctx.principal.signIn, expires: now + REVIEW_MS, target, version, stamp });
 				return review;
 			}),
-			issue: async ({ reviewId, mode, end }, ctx) => {
+			issue: async ({ reviewId, mode, end, display }, ctx) => {
+				await requireDisplay(display, ctx);
 				const draft = drafts.get(reviewId);
 				if (!draft || ctx.principal?.kind !== "person" || ctx.principal.signIn !== draft.signIn || draft.expires <= epochNow()) throw unavailable();
 				drafts.delete(reviewId);
@@ -138,8 +147,8 @@ export function serveMediaPermissions(host: FacetHost<PiRoamPrincipal>) {
 				const choice = choose(draft, mode, end);
 				return scoped(target, ctx, async access => {
 					if (await access.check(selection(file, covered, folder)) !== stamp) throw unavailable();
-					const decision = await store.decide({ reader, target, version, choice }, access.working);
-					return deliver(target, file, decision, access, stamp);
+					const decision = await store.decide({ reader, target, version, choice, display }, access.working);
+					return deliver(target, file, decision, access, stamp, display);
 				});
 			},
 			deny: ({ version, ...target }, ctx) => scoped(target, ctx, async access => {
@@ -147,12 +156,13 @@ export function serveMediaPermissions(host: FacetHost<PiRoamPrincipal>) {
 				return null;
 			}),
 			revoke: ({ grantId }, ctx) => store.end({ reader, revoke: grantId }, ctx),
-			reopen: (target, ctx) => scoped(target, ctx, async access => {
+			reopen: ({ display, ...target }, ctx) => scoped(target, ctx, async access => {
+				await requireDisplay(display, access.working);
 				const { decision } = await store.inspect({ reader, target }, access.working);
 				const { status, file, grant } = decision;
 				if (status !== "active" || !file || !grant || !covers(grant, target, file)) throw unavailable();
 				const stamp = await access.check(selection(file, grant));
-				return deliver(target, file, decision, access, stamp);
+				return deliver(target, file, decision, access, stamp, display);
 			}),
 		};
 	}, { linger: REVIEW_MS, admit: ({ workspace }, principal, self) => {

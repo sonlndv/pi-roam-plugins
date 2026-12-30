@@ -1,6 +1,8 @@
 import { arr, int, method, nullable, obj, oneOf, opt, Server, SessionId, str, TypedPath, type Static } from "@earendil-works/pi-roam/v1";
 import { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
+import { DisplayIntent, MediaEnd } from "./media-display.ts";
+export { MediaEnd } from "./media-display.ts";
 import { MediaKind, MediaReference } from "./media.ts";
 import { genui } from "./plugin.ts";
 
@@ -9,8 +11,6 @@ const query = { ...request, machine: MachineId };
 const version = int({ min: 0, max: Number.MAX_SAFE_INTEGER });
 export const MediaQuery = obj(query);
 export type MediaQuery = Static<typeof MediaQuery>;
-export const MediaEnd = oneOf("hour", "takeBack", "minutes", "hours", "day", "week");
-export type MediaEnd = Static<typeof MediaEnd>;
 export const MediaGrant = obj({
 	id: MediaReference, machine: MachineId, scope: oneOf("file", "folder"), path: TypedPath, until: nullable(int({ min: 0 })),
 });
@@ -34,16 +34,16 @@ export const RegisterMediaRequest = genui.remote("register-media-request", {
 // One private watch per reader and session, including grants on machines no longer selected.
 // Only issue/reopen return personal transfer URLs. Never put them in watched state.
 export const MediaPermissions = genui.remote("media-permissions", {
-	version: 1, params: { workspace: SessionId }, hostAddress: () => Server(), admission: obj({}),
+	version: 2, params: { workspace: SessionId }, hostAddress: () => Server(), admission: obj({}),
 	state: { current: obj({ revision: version, grants: arr(MediaGrant) }) },
 	methods: {
 		sync: method(obj({}), obj({ now: int({ min: 0 }), revision: version })),
 		readFolders: method(MediaQuery, arr(TypedPath)),
 		inspect: method(MediaQuery, MediaInspection),
 		prepare: method(obj({ ...query, version, ...selection }), MediaReview),
-		issue: method(obj({ reviewId: MediaReference, mode: oneOf("once", "session", "reuse"), end: opt(MediaEnd) }), MediaIssue),
+		issue: method(obj({ reviewId: MediaReference, mode: oneOf("once", "session", "reuse"), end: opt(MediaEnd), display: DisplayIntent }), MediaIssue),
 		deny: method(obj({ ...query, version })),
 		revoke: method(obj({ grantId: MediaReference })),
-		reopen: method(MediaQuery, MediaIssue),
+		reopen: method(obj({ ...query, display: DisplayIntent }), MediaIssue),
 	},
 });

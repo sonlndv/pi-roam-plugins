@@ -1,6 +1,7 @@
 import { checkValue, method, obj, oneOf, opt, Server, SessionId, str, TypedPath, union, type Static } from "@earendil-works/pi-roam/v1";
 import { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
+import { DisplayIntent } from "./media-display.ts";
 import { genui } from "./plugin.ts";
 
 export const MediaKind = oneOf("image", "video");
@@ -44,12 +45,12 @@ export function validMediaPath(path: string, kind: Static<typeof MediaKind>) {
 // This authorizes no file capability: it only narrows which paths the browser
 // should request through pi.files as the current reader.
 export const InlineUploads = genui.remote("inline-uploads", {
-	version: 1,
+	version: 2,
 	params: { workspace: SessionId, machine: MachineId },
 	hostAddress: () => Server(),
 	admission: obj({}),
 	state: {},
-	methods: { resolve: method(obj({ path: TypedPath, kind: oneOf("image", "video") }), TypedPath) },
+	methods: { resolve: method(obj({ path: TypedPath, kind: MediaKind, display: DisplayIntent }), TypedPath) },
 });
 
 // Only the originating session's worker may register a reference. A reference
@@ -62,8 +63,8 @@ export const RegisterProjectMedia = genui.remote("register-project-media", {
 });
 
 export const ProjectMedia = genui.remote("project-media", {
-	version: 1,
+	version: 2,
 	params: { workspace: SessionId, conversation: ConversationKey, machine: MachineId },
 	hostAddress: () => Server(), admission: obj({}), state: {},
-	methods: { resolve: method(obj({ id: MediaReference, kind: MediaKind }), TypedPath) },
+	methods: { resolve: method(obj({ id: MediaReference, kind: MediaKind, display: DisplayIntent }), TypedPath) },
 });

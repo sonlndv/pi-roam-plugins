@@ -1,5 +1,5 @@
 import { Button } from "@earendil-works/elanor-react";
-import type { Context } from "@earendil-works/pi-roam/v1";
+import { withAbortSignal, type Context } from "@earendil-works/pi-roam/v1";
 import { type PlainAccess, useAction, useHeld } from "@earendil-works/pi-roam/v1/web";
 import { Files } from "@earendil-works/pi-roam/v1/files";
 import { FilePane } from "@earendil-works/pi-roam/v1/web/files";
@@ -7,6 +7,7 @@ import { useConversationLocation } from "@earendil-works/pi-roam/v1/web/sessions
 import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
 import type { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { DisplayIntent } from "./media-display.ts";
 import { InlineUploads, ProjectMedia, readMedia, type PreviewSpec } from "./media.ts";
 import { MediaRequestReader } from "./media-request.tsx";
 import { mediaAddress } from "./media-url.ts";
@@ -17,15 +18,15 @@ import cardStyles from "./genui.module.css";
 const none = [] as const;
 const unavailable = "Inline preview unavailable. Check access to the original file.";
 
-export function MediaView({ source, snippet }: { source: string; snippet: HTMLElement }) {
+export function MediaView({ source, snippet, intent }: { source: string; snippet: HTMLElement; intent?: DisplayIntent }) {
 	let spec: PreviewSpec;
 	try { spec = readMedia(source); } catch { return <p>Invalid inline media. Use an upload or a registered project preview.</p>; }
 	const target = sessionOf(snippet);
 	if (!target) return null;
-	return <Preview {...{ spec, target, snippet }} />;
+	return <Preview {...{ spec, target, snippet, intent }} />;
 }
 
-function Preview({ spec, target, snippet }: { spec: PreviewSpec; target: Target; snippet: HTMLElement }) {
+function Preview({ spec, target, snippet, intent }: { spec: PreviewSpec; target: Target; snippet: HTMLElement; intent?: DisplayIntent }) {
 	const where = useConversationLocation(target.session, target.conversation);
 	const machine = where.kind === "ready" ? where.chosen?.machine : undefined;
 	const root = useRef<HTMLElement>(null);
@@ -46,7 +47,7 @@ function Preview({ spec, target, snippet }: { spec: PreviewSpec; target: Target;
 	return (
 		<figure ref={root} className={styles.preview} data-genui-media={spec.kind}>
 			<figcaption>{spec.caption || spec.label}</figcaption>
-			{machine && near ? <Reader key={JSON.stringify([target, where.kind === "ready" && where.chosen, spec.kind])} {...{ spec, target, machine }} />
+			{!intent ? null : machine && near ? <Reader key={JSON.stringify([target, where.kind === "ready" && where.chosen, spec.kind, intent])} {...{ spec, target, machine, intent }} />
 				: where.kind === "loading" || machine ? <Pending spec={spec} loading />
 				: <small role="status">Inline preview unavailable on this machine.</small>}
 		</figure>
@@ -55,31 +56,31 @@ function Preview({ spec, target, snippet }: { spec: PreviewSpec; target: Target;
 
 type ProjectSpec = Extract<PreviewSpec, { projectRef: string }>;
 type UploadSpec = Extract<PreviewSpec, { path: string }>;
-type ReaderProps<S = PreviewSpec> = { spec: S; target: Target; machine: MachineId };
-function Reader({ spec, target, machine }: ReaderProps) {
-	if ("requestRef" in spec) return <MediaRequestReader key={spec.requestRef} {...{ spec, target, machine }} />;
+type ReaderProps<S = PreviewSpec> = { spec: S; target: Target; machine: MachineId; intent: DisplayIntent };
+function Reader({ spec, target, machine, intent }: ReaderProps) {
+	if ("requestRef" in spec) return <MediaRequestReader key={spec.requestRef} {...{ spec, target, machine, intent }} />;
 	return "projectRef" in spec
-		? <ProjectReader key={spec.projectRef} {...{ spec, target, machine }} />
-		: <UploadReader key={spec.path} {...{ spec, target, machine }} />;
+		? <ProjectReader key={spec.projectRef} {...{ spec, target, machine, intent }} />
+		: <UploadReader key={spec.path} {...{ spec, target, machine, intent }} />;
 }
 
-function UploadReader({ spec, target, machine }: ReaderProps<UploadSpec>) {
+function UploadReader({ spec, target, machine, intent }: ReaderProps<UploadSpec>) {
 	const params = { workspace: target.session, machine };
 	const allowed = useHeld(InlineUploads, params, none);
-	const files = useHeld(Files, params, none);
+	const files = useHeld(Files, params, ["access"]);
 	const verify = allowed.kind === "ready" ? allowed.held.plain : undefined;
-	const resolve = useCallback((ctx: Context) => verify!.resolve({ path: spec.path, kind: spec.kind }, ctx), [verify, spec.path, spec.kind]);
-	if (verify && files.kind === "ready") return <Authorized {...{ spec, machine, resolve }} files={files.held.plain} />;
+	const resolve = useCallback((ctx: Context) => verify!.resolve({ path: spec.path, kind: spec.kind, display: intent }, ctx), [verify, intent, spec.path, spec.kind]);
+	if (verify && files.kind === "ready") return <Authorized key={JSON.stringify(files.held.data.access)} {...{ spec, machine, resolve }} files={files.held.plain} />;
 	return <Pending {...{ spec }} loading={allowed.kind === "loading" || files.kind === "loading"} />;
 }
 
-function ProjectReader({ spec, target, machine }: ReaderProps<ProjectSpec>) {
+function ProjectReader({ spec, target, machine, intent }: ReaderProps<ProjectSpec>) {
 	const params = { workspace: target.session, machine };
 	const allowed = useHeld(ProjectMedia, { ...params, conversation: target.conversation }, none);
-	const files = useHeld(Files, params, none);
+	const files = useHeld(Files, params, ["access"]);
 	const verify = allowed.kind === "ready" ? allowed.held.plain : undefined;
-	const resolve = useCallback((ctx: Context) => verify!.resolve({ id: spec.projectRef, kind: spec.kind }, ctx), [verify, spec.projectRef, spec.kind]);
-	if (verify && files.kind === "ready") return <Authorized {...{ spec, machine, resolve }} files={files.held.plain} />;
+	const resolve = useCallback((ctx: Context) => verify!.resolve({ id: spec.projectRef, kind: spec.kind, display: intent }, ctx), [verify, intent, spec.projectRef, spec.kind]);
+	if (verify && files.kind === "ready") return <Authorized key={JSON.stringify(files.held.data.access)} {...{ spec, machine, resolve }} files={files.held.plain} />;
 	return <Pending {...{ spec }} loading={allowed.kind === "loading" || files.kind === "loading"} />;
 }
 
@@ -101,6 +102,17 @@ function Authorized({ spec, machine, resolve, files }: { spec: PreviewSpec; mach
 	const refocus = useRef(false);
 	const button = useRef<HTMLButtonElement>(null);
 	const video = useRef<HTMLVideoElement>(null);
+	const picture = useRef<HTMLImageElement>(null);
+	const pendingOpen = useRef<AbortController>(null);
+	const url = "url" in display ? display.url : undefined;
+	useLayoutEffect(() => {
+		const player = video.current, image = picture.current;
+		return () => {
+			image?.removeAttribute("src");
+			if (player) { player.pause(); player.removeAttribute("src"); player.load(); }
+		};
+	}, [url]);
+	useLayoutEffect(() => () => pendingOpen.current?.abort(), []);
 	const loading = display.phase === "loading" || display.phase === "fetching" || display.phase === "checking";
 	useLayoutEffect(() => {
 		if (!refocus.current || loading) return;
@@ -109,28 +121,33 @@ function Authorized({ spec, machine, resolve, files }: { spec: PreviewSpec; mach
 	}, [loading]);
 	useLayoutEffect(() => {
 		const current = ++request.current;
+		const pending = new AbortController();
 		show({ phase: "loading" });
 		void overlap(async (ctx) => {
-			const path = await resolve(ctx);
-			if (current !== request.current) return;
-			const { url } = await files.download({ path, lasts: "day" }, ctx);
+			const working = withAbortSignal(pending.signal, ctx);
+			const path = await resolve(working);
+			if (current !== request.current || pending.signal.aborted) return;
+			const { url } = await files.download({ path, lasts: "day" }, working);
 			return { path, url: mediaAddress(url) };
 		}).then(result => {
 			if (current !== request.current) return;
 			show(result.kind === "done" && result.value ? { phase: "fetching", ...result.value } : { phase: "unavailable" });
 		});
-		return () => { request.current++; };
+		return () => { request.current++; pending.abort(); };
 	}, [attempt, overlap, files, resolve]);
 
 	async function recheck(path: string, action: "error" | "open") {
 		const current = ++request.current;
+		pendingOpen.current?.abort();
+		const pending = pendingOpen.current = new AbortController();
 		if (action === "error") show({ phase: "checking" });
 		const result = await overlap(async ctx => {
-			if (await resolve(ctx) !== path || current !== request.current) return false;
-			const file = await files.info({ path }, ctx);
+			const working = withAbortSignal(pending.signal, ctx);
+			if (await resolve(working) !== path || current !== request.current) return false;
+			const file = await files.info({ path }, working);
 			return file.path === path && file.kind === "file";
 		});
-		if (current !== request.current) return;
+		if (current !== request.current || pending.signal.aborted) return;
 		if (result.kind !== "done" || !result.value) show({ phase: "unavailable" });
 		else if (action === "error") show({ phase: "undisplayable", path });
 		else side?.open(FilePane, { machine, path }, { pending: true, focus: true });
@@ -143,7 +160,7 @@ function Authorized({ spec, machine, resolve, files }: { spec: PreviewSpec; mach
 		const loaded = () => show(current => current === display ? { ...display, phase: "ready" } : current);
 		const onError = () => void recheck(display.path, "error");
 		if (spec.kind === "image") {
-			const image = <img alt={spec.label} src={display.url} loading="lazy" decoding="async" onLoad={loaded} onError={onError} />;
+			const image = <img ref={picture} alt={spec.label} src={display.url} loading="lazy" decoding="async" onLoad={loaded} onError={onError} />;
 			content = open ? (
 				<button ref={button} className={styles.pictureButton} onClick={open} aria-label={`Open ${spec.label} in file viewer`}>
 					{image}

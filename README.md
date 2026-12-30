@@ -49,7 +49,7 @@ pi-roam plugin on son.sidebar  # Sidebar Projects
 
 **Sidebar Projects 0.2.2** is the first public Sidebar release, tested on Pi Roam 1.11.0. [Changelog](sidebar/CHANGELOG.md).
 
-**GenUI 0.2.0** adds a searchable gallery and [private media previews](genui/README.md#preview-a-file-outside-the-working-folder). Choose an image or video in Pi Files and allow a preview once or for this session. [Changelog](genui/CHANGELOG.md).
+**GenUI 0.3.0** adds a [personal display setting for inline pictures and videos](genui/README.md#preview-a-video-and-its-cover) and the first [shared Live state tools](genui/README.md#shared-live-state-m0). [Changelog](genui/CHANGELOG.md).
 
 Review updates in **This Pi → Plugins**. If you already added this library, update that source and then turn on Sidebar Projects. No second source is needed. Each plugin’s guide links to its own release notes and credits.
 

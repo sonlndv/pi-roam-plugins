@@ -60,7 +60,11 @@ Use a short video and a cover photo that are already in this conversation’s wo
 
 > Show `exports/demo.mp4` inline with `exports/cover.png` beneath it. Use the originals; don’t export or upload a copy.
 
-**Try it:** Press play, pause on a frame, then select the image to open Pi’s file viewer beside the conversation. Pi needs the actual files, not just a video title or a link.
+**Try it:** On the inline prompt, allow pictures and videos for a duration, or **Show this answer once**. Press play, pause on a frame, then select the image to open Pi’s file viewer. Pi needs the actual files, not just a title or link.
+
+The duration is **for you across this Pi**, including other projects and Global. It changes what GenUI displays, not which files you or an agent can access. Choose **Block inline media** to stay off, or use **Take back inline display** in **Media access** or **Your settings → Your preferences → Inline pictures and videos**. One-answer display lasts only for the current view. It never approves a private file. Expiry returns to Ask; withdrawal stays off until you change it.
+
+Withdrawal hides previews and stops playback on updated pages. It does not recall loaded content, cancel previously issued links or revoke Pi Files access. Already-open older pages may need a reload. Upload and project links can last a day, even after display ends. Private link limits are below.
 
 ## Preview a file outside the working folder
 
@@ -68,7 +72,7 @@ Ask for the kind of preview you want. You do not need to paste a private path in
 
 > Show a video from outside this working folder. Let me choose the original in Pi Files.
 
-1. Open the request and pick the video in Pi Files. Check the resolved **File** at the top of the review sheet. Only you see your selection. Other readers pick their own files.
+1. If inline display is waiting for your choice, expand **Private preview options…** and choose **Show this answer once**. This does not turn on previews elsewhere. Then expand **Choose your own file…** and select **Choose a file…** to pick the video. Check the resolved **File** at the top of the review sheet. Only you see your selection. Other readers pick their own files.
 2. Choose **Allow once** for just this file, or set **Access** to **This session**. Under **Where**, keep **This file** or select **Choose a folder…**. If you pick a folder, check the **Folder** shown below the file. Folder access covers later images and videos you explicitly pick in that folder or its visible subfolders.
 3. For session access, check **Ends** before you choose **Allow for this session**. The default is **In 1 hour**. The other options are **When I take it back**, **In 15 minutes**, **In 4 hours**, **In a day**, and **In a week**. **Cancel** abandons the draft. **Deny** closes this request for you alone.
 
@@ -103,13 +107,13 @@ For these upload and project previews, use **Open in file viewer** if the browse
 
 ### Private media requests
 
-For an explicitly requested outside image or video, call `son__genui__request_media` with `kind`, a public `label`, and an optional public `caption`. Copy the returned `genui-media` fence. It identifies the request, not a file or an approval. Do not include paths, slashes, URLs, or private details. GenUI never opens a private selection in the shared File pane. It grants no rights to the agent or to other readers.
+Only when someone wants to choose their own outside image or video, call `son__genui__request_media` with `kind`, a public `label`, and an optional public `caption`. Copy the returned `genui-media` fence. It identifies the request, not a file or an approval. Do not use this as a substitute for known originals you cannot show. Do not include paths, slashes, URLs, or private details. GenUI never opens a private selection in the shared File pane. It grants no rights to the agent or to other readers.
 
 The request belongs to the originating session, conversation, machine, and media kind. Pi checks each reader’s current file access. A picker can resolve a link before returning a selection. Review the displayed destination. GenUI rejects unresolved links, hidden paths, nonregular files, and folders at or above home or at a filesystem root. A five-minute review expires without approval. The server checks the file’s location, size, and modification time again at approval.
 
 - **Allow once** authorizes one attempt to issue a private preview. Scrolling past the card does not use it. If the response is lost after the server commits the decision, a reload or second tab cannot issue another link. Ask for a new request.
 - **Allow for this session** applies to that reader, session, machine, and resolved path. It covers eligible replacements at the same path, not a frozen copy. A later request still needs an explicit file pick. A covered pick needs no new approval. Closing a tab, reloading, restarting Pi, or archiving and reopening the same session does not cancel a valid grant. **When I take it back** never extends to another session.
-- **Permanent removal:** Removing a person from Pi clears their private media decisions and grants across sessions. Other readers keep theirs. Removing a session clears its media requests and all readers’ decisions and grants for that session. Pi does not replay cleanup that GenUI missed while it was off.
+- **Permanent removal:** Removing a person from Pi clears their inline-display setting and private media decisions and grants across sessions. Other readers keep theirs. Removing a session clears its media requests and all readers’ decisions and grants for that session. Pi does not replay cleanup that GenUI missed while it was off.
 - **Expiry and revocation** stop new GenUI previews under that grant. They cannot recall delivered bytes or invalidate an already issued Pi Files link. An image link allows one request within 60 seconds. A video link can serve repeated range requests for up to one hour so seeking works, even after a shorter GenUI grant ends. These links address paths, not immutable file versions. Keep them private.
 
 ## Approving a new action
@@ -169,6 +173,12 @@ For a likely missed choice or malformed standalone card the worker can request o
 - **Ask Pi** sends a question only after **Send reply**. Including view settings or up to ten records adds those exact values to the private draft and preview. A selected row includes all its fields. Raw file contents otherwise stay in the mounted editor. Reopening a card requires reselecting a local file.
 - Pi stores native drafts, receipts and view settings in a Chord table scoped to the authenticated person. A second sign-in can resume synced drafts. Unsynced changes are page-local and can be lost on reload; wait for saving to finish. On concurrent edits, copy the local draft before reloading. No browser storage is used. Never include secrets in answers, views or drafts.
 
+### Shared Live state (M0)
+
+The experimental `son__genui__live_create`, `son__genui__live_state` and `son__genui__live_change` tools manage a deliberately shared collection in the current session. This release provides the state and permission foundation, not a production inline list, linked board, or custom HTML view. Include only data suitable for every authorized session reader; a collection is not a private draft, receipt, approval, or media permission. Names and labels are plain text, limited to 256 characters; a collection holds at most 100 items.
+
+People need Read to inspect and Send to edit. The session's own worker needs Read to inspect and Configure to author. An opaque collection ID does not grant access. Add and set-done change one item at a time; set-done requires its current item revision. If an edit is not confirmed, inspect before trying it again. Live does not automatically resend edits or create chat messages. Archive hides collections until restored. Permanent session removal removes them while the plugin is active; Pi does not replay missed removal callbacks for disabled plugins.
+
 ## Legacy `ui` cards
 
 Use the declarative sandbox for specialized visuals, not new reply actions. For example, each additional seat adds $12 in this illustration:
@@ -190,6 +200,12 @@ Use a sentence before the block. Put each statement on its own line. Inputs bind
 
 Chat cards and the session gallery follow Pi's current semantic colors, UI and code font stacks, and text size. A light, dark, system or text size change updates mounted cards in place. Gallery controls and the draft actions use Elanor components. The sandbox uses the upstream renderer with a Pi theme adapter, not a copy of the host DOM. The sandbox resolves light and dark colors in the host page and updates on palette and font changes without remounting the card. Niphra fonts from `@earendil-works/elanor-fonts` and [Geist and Geist Mono 1.10.0](https://www.npmjs.com/package/geist/v/1.10.0) are bundled with their SIL Open Font Licenses so the sandbox does not fetch fonts. The separate HTML widget preview follows system appearance, not Pi's private theme setting.
 
+## Compatibility and updates
+
+GenUI 0.3.0 was tested on Pi Roam 1.11.0 and 1.12.0. Update the existing library source; you do not need to add a second copy. Reload open GenUI pages after the update. Old pages may reject new preview requests until reloaded; this does not revoke links Pi Files already issued.
+
+If you go back to GenUI 0.2.0, it does not enforce the 0.3.0 display setting, including **Block inline media**. Live references do not render there. Downgrading is not a way to revoke access or erase stored state.
+
 ## Build and verification
 
 From `genui/` in a fresh, isolated checkout with Node 26.15.1+ and Chromium, use a short, writable temporary directory outside hidden folders. Never install dependencies in a running plugin or a linked SDK tree.
@@ -201,9 +217,12 @@ PI_ROAM_BROWSER_TESTS=1 CHROMIUM_BIN=/usr/bin/chromium node tests/project-media-
 PI_ROAM_BROWSER_TESTS=1 CHROMIUM_BIN=/usr/bin/chromium node tests/approval-browser.mjs
 PI_ROAM_BROWSER_TESTS=1 CHROMIUM_BIN=/usr/bin/chromium node tests/media-browser.mjs
 CHROMIUM_BIN=/usr/bin/chromium node tests/legacy-markdown-browser.mjs
+PI_ROAM_BROWSER_TESTS=1 CHROMIUM_BIN=/usr/bin/chromium node tests/live-state-browser.mjs
 ```
 
-`verify` builds once, then runs type and plugin checks, the unit and server tests, and the gallery, main Pi, and media permission browser suites in order. Run the supplemental commands above separately. It stops on failure. The standalone `check`, `test` and `test:browser` commands still build first when run on their own.
+To test the upgrade from 0.2.0, build or unpack an exact copy of that public release in a separate directory and run the project-media browser suite again with `GENUI_PROJECT_MEDIA_HOT_BASELINE` set to its `genui/` directory. Run only against a disposable test server, not an installed plugin. The installed Pi 1.12 test SDK verifies an uninterrupted apply but does not report a base-file comparison.
+
+`verify` builds once, then runs type and plugin checks, the unit and server tests, and the gallery, main Pi, private media permission, and personal display browser suites in order. Run the supplemental commands above separately. It stops on failure. The standalone `check`, `test` and `test:browser` commands still build first when run on their own.
 
 During iteration, run only the relevant check. For a narrow unit rerun, use `npm run build` followed by `npm run test:built -- tests/<file>.test.mjs`. Reuse those build outputs only while that checkout's build inputs and dependencies are unchanged. Keep one browser run per machine at a time when RAM is tight; run full `verify` on the final candidate.
 

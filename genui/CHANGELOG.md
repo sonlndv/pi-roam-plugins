@@ -1,5 +1,12 @@
 # GenUI changelog
 
+## [0.3.0] — personal inline media controls and shared Live state
+
+- Choose whether GenUI shows inline pictures and videos for you across this Pi. Pick a duration, show just the current answer without changing the setting, or block inline media. Change the setting under **Your settings → Your preferences → Inline pictures and videos** or **Media access**.
+- Inline display is separate from Pi Files access and private file approvals. Withdrawal hides previews and stops playback on updated pages, but cannot recall loaded content or invalidate previously issued links. Reload a page left open across the update before relying on the new controls.
+- Experimental Live tools can create, read and update session-shared collections. This is the state and permission foundation, not a production inline list, board or custom HTML view.
+- Tested on Pi Roam 1.11 and 1.12. Version 0.2.0 does not enforce the inline display setting, and Live references stay inert on downgrade.
+
 ## [0.2.0] — private media previews and a searchable gallery
 
 - When you ask to preview an image or video outside the working folder, choose the original privately in Pi Files. Allow one preview or grant access to a file or folder for this session. The default is one hour. Other readers make their own selections. This does not extend anyone’s Pi Files permissions.

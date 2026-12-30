@@ -41,8 +41,8 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 	const { browser: b, server, as } = t;
 	const client = await server.client(as, context);
 	const pi = await server.host.root(async (ctx) => (await ctx.get(Things, {})).pi({}, ctx), context);
-	const wait = async (expression, page = b) => {
-		for (let i = 0; i < 170; ++i) {
+	const wait = async (expression, page = b, deadline = Infinity) => {
+		for (let i = 0; i < 170 && Date.now() < deadline; ++i) {
 			if (await page.evaluate(`Boolean(${expression})`)) return;
 			await new Promise(resolve => setTimeout(resolve, 90));
 		}
@@ -55,6 +55,53 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 		await wait(`${expr} && !${expr}.disabled`);
 		await b.evaluate(`${expr}.setAttribute('data-test-click', '')`);
 		await b.click('[data-test-click]');
+	}
+	// A first-layout resize can repin a transcript between scrollIntoView and
+	// touchStart. Scroll as a reader and sample the touch point after it settles.
+	async function choiceTouchPoint(choice, deadline) {
+		const move = await b.evaluate(`new Promise(resolve => {
+			const label = ${choice}, scroller = label.closest('[data-transcript-scroller]');
+			if (!scroller) return resolve(null);
+			const end = performance.now() + ${Math.max(0, deadline - Date.now())};
+			let previous;
+			function frame() {
+				if (performance.now() >= end) return resolve(null);
+				const rect = label.getBoundingClientRect(), port = scroller.getBoundingClientRect();
+				const top = Math.max(0, port.top), bottom = Math.min(innerHeight, port.bottom);
+				const x = (Math.max(0, port.left) + Math.min(innerWidth, port.right)) / 2, y = (top + bottom) / 2;
+				const hit = top < bottom && scroller.contains(document.elementFromPoint(x, y));
+				const geometry = [x, y, top, bottom, rect.y, rect.height, scroller.scrollTop, scroller.scrollHeight].join('/');
+				if (hit && geometry === previous) {
+					const start = scroller.scrollTop, maxScroll = scroller.scrollHeight - scroller.clientHeight;
+					const want = Math.round(rect.top + rect.height / 2 - y);
+					return resolve({ x, y, start, deltaY: Math.max(-start, Math.min(want, maxScroll - start)) });
+				}
+				previous = hit ? geometry : undefined;
+				requestAnimationFrame(frame);
+			}
+			requestAnimationFrame(frame);
+		})`);
+		assert.ok(move, "The wheel point is visible inside the transcript");
+		const { x, y, deltaY, start } = move;
+		if (deltaY !== 0)
+			await b.call("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX: 0, deltaY });
+		return b.evaluate(`new Promise(resolve => {
+			const label = ${choice}, scroller = label.closest('[data-transcript-scroller]');
+			const end = performance.now() + ${Math.max(0, deadline - Date.now())};
+			let previous;
+			function frame() {
+				if (performance.now() >= end) return resolve(null);
+				const rect = label.getBoundingClientRect(), x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
+				const hit = label.contains(document.elementFromPoint(x, y));
+				const top = scroller.scrollTop;
+				const geometry = [x, y, rect.width, rect.height, top].join('/');
+				const ready = hit && (${deltaY} === 0 || top !== ${start});
+				if (ready && geometry === previous) return resolve({ x, y });
+				previous = ready ? geometry : undefined;
+				requestAnimationFrame(frame);
+			}
+			requestAnimationFrame(frame);
+		})`);
 	}
 	async function session(name, viewport, script, beforeSend) {
 		const provider = await testModelProvider(server, { workspace: pi, by: as, name, script }, context);
@@ -95,17 +142,14 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 			"Standalone sensitive decisions must not use a sticky multi-question review bar");
 		assert.ok(await b.evaluate(`${button("Send reply")}?.disabled`), "No recommendation is selected for a sensitive decision");
 		const radio = `${card}.querySelector('label:has(input[value="Table"])')`;
+		const choiceDeadline = viewport.phone ? Date.now() + 170 * 90 : Infinity;
 		if (viewport.phone) {
-			await b.evaluate(`${radio}.scrollIntoView({block:'center'})`);
-			const point = await b.evaluate(`(() => {
-				const el = ${radio}, r = el.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
-				return el.contains(document.elementFromPoint(x, y)) ? {x,y} : null;
-			})()`);
+			const point = await choiceTouchPoint(radio, choiceDeadline);
 			assert.ok(point, "Choice is touchable and not behind the composer controls");
 			await b.call("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
 			await b.call("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 		} else await b.evaluate(`${radio}.click()`);
-		await wait(`${radio}.querySelector('input').checked`);
+		await wait(`${radio}.querySelector('input').checked`, b, choiceDeadline);
 		const preview = `${card}.querySelector('[role="group"] pre')`;
 		assert.equal(await b.evaluate(`${preview}.textContent`), `${title}\nQ1: Table (implementation choice within existing authorization)`);
 		assert.equal(await b.evaluate(`!!((${radio}.compareDocumentPosition(${button("Send reply")})) & Node.DOCUMENT_POSITION_FOLLOWING)`), true);
@@ -165,18 +209,14 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 		assert.ok(await b.evaluate(`${card}.innerText.includes('Choose explicitly. This is a discussion reply, not permission to act.')`));
 		assert.equal(await b.evaluate(`${card}.querySelectorAll('[aria-label="Round summary"]').length`), 0);
 		const second = `${card}.querySelector('label:has(input[value="Invited people — private"])')`;
-		await b.evaluate(`${second}.scrollIntoView({block:'center'})`);
-		const point = await b.evaluate(`(() => {
-			const label = ${second}; const r = label.getBoundingClientRect();
-			const x = r.x + r.width / 2, y = r.y + r.height / 2;
-			return label.contains(document.elementFromPoint(x, y)) ? {x,y} : null;
-		})()`);
+		const choiceDeadline = Date.now() + 170 * 90;
+		const point = await choiceTouchPoint(second, choiceDeadline);
 		assert.ok(point);
 		const { data } = await b.call("Page.captureScreenshot");
 		await writeFile("dist/sensitive-phone.png", Buffer.from(data, "base64"));
 		await b.call("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
 		await b.call("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-		await wait(`${second}.querySelector('input').checked`);
+		await wait(`${second}.querySelector('input').checked`, b, choiceDeadline);
 		const exact = `${title}\nQ1: Invited people — private (discussion only, not authorization)`;
 		assert.equal(await b.evaluate(`${card}.querySelector('[role="group"] pre').textContent`), exact);
 		const entries = () => client.root(async ctx => withTicks(await ctx.get(AgentConversation, addr), "read").entries({ limit: 12, order: "ascending" }, ctx), context);

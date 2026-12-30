@@ -8,11 +8,13 @@ import {
 	SessionParts,
 	sidePart,
 } from "@earendil-works/pi-roam/v1/web/transcript";
+import { preferenceSection } from "@earendil-works/pi-roam/v1/web/preferences";
+import { InlineDisplaySettings } from "./media-display-controls.tsx";
 import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { maxMediaPerAnswer } from "./media.ts";
-import { MediaView } from "./media-view.tsx";
-import { MediaAccess } from "./media-access.tsx";
+import { MediaAnswer, removeMediaMount } from "./media-answer.tsx";
+import { MediaAccess, MediaAccessPart } from "./media-access.tsx";
 import { Card } from "./card.tsx";
 import { legacyOwner, type Collect } from "./v2/legacy.ts";
 import { ActionApproval } from "./v2/approval.ts";
@@ -25,8 +27,7 @@ import { genui } from "./plugin.ts";
 import styles from "./genui.module.css";
 
 const gallery = plugin("son.genui").sidePart<undefined>("gallery");
-const mediaAccess = plugin("son.genui").sidePart<undefined>("media-access");
-const messages = genui.messages({ en: { gallery: "GenUI gallery", mediaAccess: "Media access" } });
+const messages = genui.messages({ en: { gallery: "GenUI gallery", mediaAccess: "Media access", inlineMedia: "Inline pictures and videos" } });
 
 type Slot = {
 	snippet: HTMLElement;
@@ -107,7 +108,10 @@ function Cards({
 		}
 		setSlots(mounted);
 		return () => {
-			for (const slot of mounted) slot.mount.remove();
+			for (const slot of mounted) {
+				if (slot.media) removeMediaMount(slot.mount);
+				else slot.mount.remove();
+			}
 		};
 	}, [blocks]);
 	const cards = useMemo(() => slots.filter((slot) => slot.native).map(readNative), [slots]);
@@ -115,12 +119,12 @@ function Cards({
 	const last = valid.at(-1);
 	const complete = valid.length === blocks.filter((block) => block.interactive && block.native).length;
 	const legacy = slots.find((slot) => !slot.native && !slot.media);
+	const mediaSlots = useMemo(() => slots.filter(slot => slot.media), [slots]);
 	return (
 		<>
 			<span hidden ref={anchor} />
-			{slots.map((slot, index) => slot.media ? createPortal(
-				<MediaView source={slot.source} snippet={slot.snippet} />, slot.mount, String(slot.block),
-			) : slot.native ? null : createPortal(
+			{mediaSlots.length > 0 && <MediaAnswer slots={mediaSlots} />}
+			{slots.map((slot, index) => slot.media || slot.native ? null : createPortal(
 				<LegacyView slot={slot} position={index + 1}>
 					<Card snippet={slot.snippet} source={slot.source} collect={collect} />
 				</LegacyView>,
@@ -147,6 +151,10 @@ function Cards({
 
 export default defineFacet((_host, self) => {
 	requestForm(self, ActionApproval, ApprovalForm);
+	preferenceSection(self, {
+		name: "inline-media", title: messages.message("inlineMedia"), icon: ImageIcon,
+		component: () => <InlineDisplaySettings surface="preferences" />,
+	});
 	const composers = new Set<ComposerButtonProps>();
 	function Target(props: ComposerButtonProps) {
 		useLayoutEffect(() => {
@@ -173,7 +181,7 @@ export default defineFacet((_host, self) => {
 	composerPart(self, { slot: "footer", part: genui.id("draft"), component: Target });
 	self.contribute(SessionParts, [
 		sidePart({
-			token: mediaAccess,
+			token: MediaAccessPart,
 			title: messages.message("mediaAccess"),
 			icon: ImageIcon,
 			component: MediaAccess,

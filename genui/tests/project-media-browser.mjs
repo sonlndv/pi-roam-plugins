@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { allowInlineForReader } from "./inline-display-fixture.mjs";
+import { applyWithOldDisplayClients } from "./inline-display-hot.mjs";
 import { cp, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
@@ -44,24 +46,12 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
     return {output:[{type:"text",text:"Fixture received the tool result."}]};
   }
 })]})]));`);
-	t = await openPage({ plugins: [plugin, fixture, TEST_MODEL_PROVIDER], as: owner, viewport: { ...PHONE, width: 390, height: 750 }, idleMs: 30_000 }, context);
+	t = await openPage({ plugins: [plugin, fixture, TEST_MODEL_PROVIDER], as: owner, viewport: { ...PHONE, width: 390, height: 750 }, idleMs: 30_000,
+		...(baseline ? { bases: "recorded" } : {}) }, context);
 	const { browser: b, server, as } = t;
 	// Pi 1.11 gives the test server a temporary home. Its worker uses the process home.
 	process.env.HOME = server.home;
-	if (baseline) {
-		// Keep the baseline manifest and dependencies. Apply all media sources, including new facet imports.
-		const facets = ["catalog.ts", "project-media-server.ts", "server.ts", "web.tsx", "worker.ts"];
-		for (const file of await readdir(".")) {
-			if (facets.includes(file) || /^media(?:-[a-z-]+)?\.(?:tsx?|module\.css)$/.test(file)) await cp(file, join(plugin, file));
-		}
-		const applied = await server.apply(context);
-		assert.deepEqual(applied.restartNeeded, []);
-		const hosts = applied.steps.find(step => step.name === "server")?.hosts;
-		assert.ok(hosts?.some(host => host.kind === "reloaded" && host.report.plugins.changed.includes("plugin") && !host.report.failed.length),
-			"Pi must load the changed GenUI server facet, not keep the baseline");
-		await b.reload();
-		console.log("Applied project-media runtime files to a disposable Pi without restart.");
-	}
+
 	const by = { kind: "person", person: as.person };
 	const keep = (await server.host.registry(MachineConnections, context)).value;
 	const folder = join(server.home, "synthetic-project");
@@ -111,8 +101,28 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 		await withTicks(await ctx.get(AgentConversation, addr), "send")
 			.submit({ parts: [message], whenBusy: "followUp", requestId: uuidv7() }, ctx);
 	}, context);
+	if (baseline) {
+		const path = targetPath([pi, sibling], { kind: "workspace", workspace: sibling });
+		const siblingAgent = await server.host.root(async ctx => {
+			const given = await ctx.get(Gives, { workspace: sibling, callerKey: callerKeyOf(by) });
+			return Object.entries(await until(given.answers, rows => Object.values(rows).some(row => row.kind === AgentKind.name), ctx))
+				.find(([, row]) => row.kind === AgentKind.name)[0];
+		}, context);
+		await applyWithOldDisplayClients({ plugin, t, machine, workspace: sibling, folder, image, outside, path, png,
+			uploadDir: join(uploads, "..", sibling), say: async answer => {
+				const provider = await testModelProvider(server, { workspace: pi, by: as, name: "Old page fixture", script: [answer] }, context);
+				await client.root(async ctx => {
+					await withTicks(await ctx.get(AgentKind.contract, { workspace: sibling, thing: siblingAgent }), "configure")
+						.setModel({ conversation: "1", model: { provider, model: ids.model("faux-1"), thinking: "off" } }, ctx);
+					await withTicks(await ctx.get(AgentConversation, { session: sibling, conversation: "1" }), "send")
+						.submit({ parts: ["Show the old media paths"], whenBusy: "followUp", requestId: uuidv7() }, ctx);
+				}, context);
+			},
+		});
+		await b.size({ ...PHONE, width: 390, height: 750 });
+	}
+	await allowInlineForReader(b, t.open, targetPath([pi, session], { kind: "workspace", workspace: session }));
 	await use(provider, "Show the exact synthetic project image and video.");
-	await t.open(targetPath([pi, session], { kind: "workspace", workspace: session }));
 	const wait = async (expr, poll = () => b.evaluate(`Boolean(${expr})`)) => {
 		for (let i = 0; i < 160; i++) {
 			if (await poll()) return;
@@ -151,7 +161,7 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 	const id = JSON.parse(first[1]).projectRef;
 	const resolve = (who, scope = {}, patch = {}) => who.root(async ctx => (await ctx.get(ProjectMedia, {
 		workspace: session, conversation: "1", machine, ...scope,
-	})).resolve({ id, kind: "image", ...patch }, ctx), context);
+	})).resolve({ id, kind: "image", display: who === client ? { mode: "allowed", revision: baseline ? 2 : 1 } : { mode: "once-in-view", revision: 0 }, ...patch }, ctx), context);
 	assert.equal(await resolve(client), image);
 	const ownWorker = await server.client({ kind: "worker", session }, context);
 	const register = (who, workspace) => who.root(async ctx => (await ctx.get(RegisterProjectMedia, { workspace })).register({
@@ -338,6 +348,28 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 	await b.enter();
 	const full = `${pane}?.querySelector('[data-files-image]')`;
 	await wait(`${pane}?.getAttribute('data-files-pane-file') === ${JSON.stringify(corrupt)} && ${full}?.naturalHeight === 990`);
+	// On a short phone, the center of a tall picture can land exactly under the
+	// Files footer even while its upper portion is visible. Move that pane once.
+	const portraitWheel = await b.evaluate(`(() => {
+		const trigger = document.querySelector('[data-files-picture-open]');
+		const filePane = trigger?.closest('[data-files-pane-file]');
+		const footer = filePane?.querySelector('[data-files-foot]');
+		const body = trigger?.closest('[data-files-shown]');
+		if (!footer || !body || !filePane.contains(body) || body.scrollHeight <= body.clientHeight) return null;
+		const rect = trigger.getBoundingClientRect(), bodyRect = body.getBoundingClientRect();
+		const footerTop = footer.getBoundingClientRect().top;
+		const x = rect.left + rect.width / 2, centerY = rect.top + rect.height / 2;
+		if (centerY < footerTop || !footer.contains(document.elementFromPoint(x, centerY))) return null;
+		const top = Math.max(0, rect.top, bodyRect.top);
+		const bottom = Math.min(innerHeight, rect.bottom, bodyRect.bottom, footerTop);
+		const y = (top + bottom) / 2;
+		return bottom > top && trigger.contains(document.elementFromPoint(x, y))
+			? { x, y, deltaY: Math.max(30, Math.ceil(centerY - bottom + 24)) } : null;
+	})()`);
+	if (portraitWheel) {
+		await b.call("Input.dispatchMouseEvent", { type: "mouseWheel", deltaX: 0, ...portraitWheel });
+		await b.evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))');
+	}
 	await b.settled("[data-files-picture-open]");
 	await b.evaluate(`document.querySelector('[data-files-picture-open]').focus()`);
 	await b.enter();
