@@ -5,7 +5,8 @@
   "chord": {
     "plugins": [
       "./genui",
-      "./sidebar"
+      "./sidebar",
+      "./annotation"
     ]
   }
 }

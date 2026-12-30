@@ -1,6 +1,6 @@
 # Son’s Pi Roam plugin library
 
-This is my home for the plugins I build and use in [Pi Roam](https://pi.dev), the workspace from Earendil. Use **Sidebar Projects** to organize Coding, and **GenUI** to make answers interactive.
+This is my home for the plugins I build and use in [Pi Roam](https://pi.dev), the workspace from Earendil. Use **Sidebar Projects** to organize Coding, **GenUI** to make answers interactive and **Pi Roam Annotation** to quote a reply or ask a side question.
 
 ## Browse the library
 
@@ -10,6 +10,7 @@ Each plugin has its own folder. Open its guide to see what it does, how to turn 
 | --- | --- | --- |
 | [Sidebar Projects](sidebar/) | Pin, tag, filter and sort projects in the Coding sidebar. | [Tag your first project](sidebar/README.md#try-it) |
 | [GenUI](genui/) | Interactive answers in chat: charts, sliders, decisions, video and photos. | [Compare video views](genui/README.md#compare-video-views) · [Test an ad budget](genui/README.md#test-an-ad-budget) · [Preview media](genui/README.md#preview-a-video-and-its-cover) |
+| [Pi Roam Annotation](annotation/) | Quote a passage or ask a side question without losing your draft. | [Cite your first sentence](annotation/README.md#try-it) |
 
 ## Add the library to Pi Roam
 
@@ -23,7 +24,7 @@ Each plugin has its own folder. Open its guide to see what it does, how to turn 
    ```
 
 3. Review the source before selecting **Install**. Server plugins can access your Pi’s data, so only install code you trust.
-4. Turn on the plugin you want. Look for **Sidebar Projects** (`son.sidebar`) and **Generative UI** (`son.genui`).
+4. Turn on the plugin you want. Look for **Sidebar Projects** (`son.sidebar`), **Generative UI** (`son.genui`) and **Pi Roam Annotation** (`son.annotations`).
 
 No ZIP, local build, or separate download is needed. If you already use a plugin with the same ID from another source, check that installation before adding a second copy.
 
@@ -41,16 +42,19 @@ Then enable the plugin you want:
 ```sh
 pi-roam plugin on son.sidebar  # Sidebar Projects
 # pi-roam plugin on son.genui # Generative UI
+# pi-roam plugin on son.annotations # Pi Roam Annotation
 ```
 
 </details>
 
 ## Updates
 
+**Pi Roam Annotation 0.2.0** adds citations, saved side chats and links you can share in a message. Tested on Pi Roam 1.12.0. [Changelog](annotation/CHANGELOG.md).
+
 **Sidebar Projects 0.2.2** is the first public Sidebar release, tested on Pi Roam 1.11.0. [Changelog](sidebar/CHANGELOG.md).
 
 **GenUI 0.3.0** adds a [personal display setting for inline pictures and videos](genui/README.md#preview-a-video-and-its-cover) and the first [shared Live state tools](genui/README.md#shared-live-state-m0). [Changelog](genui/CHANGELOG.md).
 
-Review updates in **This Pi → Plugins**. If you already added this library, update that source and then turn on Sidebar Projects. No second source is needed. Each plugin’s guide links to its own release notes and credits.
+Review updates in **This Pi → Plugins**. If you already added this library, update that source and turn on the plugin you want. No second source is needed. Each plugin’s guide links to its own release notes and credits.
 
 This is my independent collection, not an official Earendil distribution.

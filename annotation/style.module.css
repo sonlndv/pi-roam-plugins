@@ -1,0 +1,341 @@
+::highlight(son-citation) {
+	background-color: rgba(244, 180, 39, 0.48);
+	color: inherit;
+}
+.popup,
+.chip,
+.panel {
+	--ink: var(--semantic-color-text-primary);
+	--line: var(--semantic-color-border-secondary);
+	--bg: var(--semantic-color-background-canvas);
+	--quiet: var(--semantic-color-text-secondary);
+	--soft: var(--semantic-color-background-fill-secondary);
+	color: var(--ink);
+	font: var(--semantic-typography-ui-secondary);
+}
+.popup,
+.chip,
+.row,
+.label {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+.popup {
+	position: fixed;
+	z-index: 1000;
+	box-sizing: border-box;
+	max-width: calc(100vw - 16px);
+	padding: 4px;
+	box-shadow: var(--semantic-shadow-popup);
+	border: 1px solid var(--line);
+	background: var(--bg);
+	border-radius: 10px;
+}
+.popup button,
+.chip button,
+.panel button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 5px;
+	cursor: pointer;
+	background: none;
+	color: inherit;
+	border: none;
+	border-radius: 6px;
+	padding: 6px 9px;
+	font: inherit;
+	white-space: nowrap;
+}
+.popup button:hover,
+.panel button:hover,
+.chip button:hover {
+	background: color-mix(in srgb, currentColor 9%, transparent);
+}
+.popup button:focus-visible,
+.chip button:focus-visible,
+.panel button:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+}
+.popup .primary,
+.panel .primary {
+	color: var(--bg);
+	background: var(--ink);
+}
+.popup .primary:hover,
+.panel .primary:hover {
+	background: var(--ink);
+	opacity: 0.85;
+}
+.editor {
+	display: grid;
+	width: 356px;
+	gap: 8px;
+	padding: 10px;
+}
+.editor textarea,
+.panel textarea {
+	color: inherit;
+	box-sizing: border-box;
+	width: 100%;
+	border: none;
+	resize: none;
+	background: none;
+	font: var(--semantic-typography-ui-primary);
+	padding: 4px;
+	outline: none;
+}
+.row {
+	justify-content: flex-end;
+}
+.row button:first-child {
+	margin-right: auto;
+	color: var(--quiet);
+}
+.row kbd {
+	font: inherit;
+	opacity: 0.7;
+}
+.chip {
+	background: var(--soft);
+	border-radius: 6px;
+	vertical-align: middle;
+	max-width: 100%;
+	gap: 0;
+	pointer-events: auto;
+	overflow: hidden;
+}
+.chip button {
+	padding: 2px 4px;
+	pointer-events: auto;
+}
+.label {
+	min-width: 0;
+}
+.label span {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.label svg {
+	flex: none;
+}
+.split {
+	position: relative;
+	isolation: isolate;
+	--side-size: 45%;
+}
+.split:not(.narrow) > :not(.panel) {
+	margin-inline-end: var(--side-size);
+	min-width: 0;
+}
+.split.narrow {
+	--side-size: 100%;
+}
+.split.narrow > :not(.panel) {
+	visibility: hidden;
+	pointer-events: none;
+}
+.panel {
+	display: flex;
+	position: absolute;
+	inset: 0 0 0 auto;
+	flex-direction: column;
+	box-sizing: border-box;
+	z-index: 4;
+	width: var(--side-size);
+	min-width: 0;
+	background: var(--bg);
+	border-inline-start: 1px solid var(--line);
+}
+.panel header,
+.controls,
+.quote {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+.panel header {
+	padding: 8px 12px;
+	border-bottom: 1px solid var(--line);
+}
+.panel header strong {
+	margin-right: auto;
+}
+.panel button:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+.panel svg {
+	width: 17px;
+	height: 17px;
+}
+.context,
+.log small {
+	color: var(--quiet);
+}
+.context {
+	padding: 14px 18px 6px;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	overflow: hidden;
+}
+.log {
+	overflow: auto;
+	overscroll-behavior: contain;
+	flex: 1;
+	min-height: 0;
+	padding: 8px 18px;
+	font: var(--semantic-typography-ui-primary);
+	overflow-wrap: anywhere;
+}
+.question {
+	width: fit-content;
+	max-width: 90%;
+	padding: 10px 14px;
+	border-radius: 10px;
+	background: var(--soft);
+	margin: 16px 0 16px auto;
+	white-space: pre-wrap;
+}
+.question blockquote {
+	border-left: 2px solid var(--quiet);
+	margin: 0 0 8px;
+	padding-left: 8px;
+	color: var(--quiet);
+}
+.reply {
+	margin: 12px 0;
+	line-height: 1.6;
+}
+.reply pre {
+	overflow: auto;
+}
+.draft {
+	border: 1px solid var(--line);
+	background: var(--soft);
+	border-radius: 12px;
+	margin: 12px 16px 18px;
+	padding: 10px;
+}
+.draft:focus-within,
+.editor:focus-within {
+	border-color: var(--semantic-color-focus-ring);
+}
+.controls {
+	justify-content: flex-end;
+}
+.quote {
+	margin-bottom: 6px;
+}
+.quote button:first-child {
+	min-width: 0;
+	background: var(--bg);
+}
+.quote button[aria-pressed="true"] {
+	outline: 2px solid var(--semantic-color-focus-ring);
+}
+.quote span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.panel[hidden] {
+	display: none;
+}
+.panel header select {
+	font: inherit;
+	color: inherit;
+	background: var(--bg);
+	margin-right: auto;
+	max-width: 45%;
+}
+.log output {
+	color: var(--quiet);
+	font: var(--semantic-typography-ui-secondary);
+}
+.reply :where(p, li) {
+	font: var(--semantic-typography-ui-primary);
+	line-height: 1.6;
+}
+.chip {
+	margin-inline-end: 3px;
+	border: 1px solid var(--line);
+	box-sizing: border-box;
+}
+.chip:has(+ .chip) {
+	margin-inline-end: 4px;
+}
+.historyButton {
+	background: none;
+	color: inherit;
+	border: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+	border-radius: 6px;
+	padding: 6px;
+}
+.historyButton:hover {
+	background: var(--semantic-color-background-fill-secondary);
+}
+.history {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	box-sizing: border-box;
+	width: 274px;
+	max-height: min(300px, 65dvh);
+	overflow: auto;
+	padding: 8px;
+	gap: 2px;
+}
+.history > :where(strong),
+.history > span {
+	padding: 5px 9px;
+}
+.history button {
+	justify-content: space-between;
+	min-height: 52px;
+}
+.history small {
+	color: var(--quiet);
+}
+.history button span,
+.panel header strong {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	min-width: 0;
+}
+.panel header select {
+	min-width: 0;
+}
+.confirm {
+	padding: 8px 14px;
+	font: var(--semantic-typography-ui-secondary);
+}
+.confirm button {
+	color: var(--semantic-color-text-primary);
+	text-decoration: underline;
+}
+
+.preview {
+	text-align: left;
+}
+.preview small {
+	display: block;
+	margin-top: 2px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+@media (pointer: coarse) {
+	.historyButton,
+	.panel header button,
+	.panel .controls button {
+		min-height: 40px;
+		min-width: 40px;
+	}
+}

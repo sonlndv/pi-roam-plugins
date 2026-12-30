@@ -1,0 +1,10 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "son.annotations",
+	"version": "0.2.0",
+	"title": "Pi Roam Annotation",
+	"icon": "forum",
+	"description": "Quote a passage, add a note or ask a side question without losing your draft.",
+	"requires": ["pi.transcript", "pi.harness", "pi.sessions", "pi.providers", "pi.layout", "pi.mentions"],
+	"default": "off"
+}
