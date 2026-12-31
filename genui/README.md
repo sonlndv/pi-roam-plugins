@@ -60,7 +60,7 @@ Use a short video and a cover photo that are already in this conversation’s wo
 
 > Show `exports/demo.mp4` inline with `exports/cover.png` beneath it. Use the originals; don’t export or upload a copy.
 
-**Try it:** On the inline prompt, allow pictures and videos for a duration, or **Show this answer once**. Select an image to expand it in chat. Images open in Pi’s picture preview. Pinch, double-tap or double-click to zoom. Drag to pan. On a keyboard, use **+** or **−** to zoom and **0** to fit. **Open in file viewer** opens Pi Files. Close the preview with **×** or Escape. Pi needs the actual files, not just a title or link.
+**Try it:** On the inline prompt, allow pictures and videos for a duration, or **Show this answer once**. Select an image to expand it in chat. Images open in Pi’s picture preview. Pinch, double-tap or double-click to zoom. Drag to pan. On a keyboard, use **+** or **−** to zoom and **0** to fit. Close the preview with **×** or Escape. Pi needs the actual files, not just a title or link.
 
 The duration is **for you across this Pi**, including other projects and Global. It changes what GenUI displays, not which files you or an agent can access. Choose **Block inline media** to stay off, or use **Take back inline display** in **Media access** or **Your settings → Your preferences → Inline pictures and videos**. One-answer display lasts only for the current view. It never approves a private file. Expiry returns to Ask; withdrawal stays off until you change it.
 
@@ -72,17 +72,11 @@ Withdrawal hides previews and stops playback on updated pages. It does not recal
 
 A wide chat compares two pictures side by side. On a phone, swipe through the pictures or switch to Grid. Open a picture to zoom or step through the group. Closing the preview returns you to the last picture you viewed.
 
-## Mark a video frame
+## Swipe between pictures and videos
 
-1. Pause a video and choose **Mark frame**. The toolbar appears for session uploads and working-folder previews when the main draft accepts attachments. Outside originals and private picks are view-only.
-2. With **Note** selected, tap the detail, type a comment and choose **Done**. Drag the label to move it without moving its target. Tap the label to edit it. Use **Text** for an unconnected label. Two fingers zoom or pan and cancel an unfinished stroke.
-3. Choose **Select and pan** to drag a mark, tap its stroke to change its size or color, or delete it. Drag empty space to pan. The toolbar follows your Pi theme. Ink colors stay the same when the theme changes.
-4. Choose **Attach copy**. This **uploads a PNG to session storage immediately**, even if you never send the message. People with access to the session’s uploads may see it. A video still includes its time in seconds in the filename. The original stays unchanged.
-5. Add your instructions to the existing draft and press **Send**. If the upload succeeded but insertion failed, **Add to draft** retries insertion without uploading again.
+> Show the opening still, the short film and the closing still in one carousel.
 
-Keyboard shortcuts: V selects and pans, N creates a note, A draws an arrow, B draws a box, P draws with the pen and T places text. Use Ctrl or Command with Z to undo. Add Shift to redo.
-
-Until you attach, marks exist only in the open preview. Closing asks before discarding marks. Reloading, leaving the conversation or losing access can clear them. GenUI checks the original’s path, size, modification time and access before attaching. If the source changed, reload the preview. Markup supports up to 16 million pixels and 8,192 pixels on either edge. The PNG must fit the 25 MB limit.
+Swipe or use the arrows to change slides. Press play on a video. Moving away pauses it. Returning keeps your place without restarting playback. Tap an image to zoom, then close it to continue through the carousel.
 
 ## Preview a file outside the working folder
 
@@ -121,17 +115,17 @@ Once enabled, GenUI provides the agent with guidance, authoring and preview tool
 
 ## Inline images and video
 
-Call `son__genui__media` with the full path returned for a generated or uploaded file in this session’s uploads, its `kind` (`image` or `video`), and a useful `label`. Copy the returned `genui-media` fence into the finished reply where the preview belongs. An optional `caption` is displayed in chat. PNG, JPEG, WebP, GIF, AVIF, BMP, MP4, M4V, WebM, MOV and Ogg video are supported subject to browser decoding. A reply can show four previews. Place related image fences together at the top level. Two adjacent images appear side by side in a wide chat. Prose between them keeps them separate. Videos and private picks stay independent. Narrow pairs and groups of three or four start in Carousel. Swipe the picture or use the navigation buttons and arrow keys. Grid shows the whole set. A wide pair offers Compare instead. These layouts also apply to earlier answers.
+Call `son__genui__media` with the full path returned for a generated or uploaded file in this session’s uploads, its `kind` (`image` or `video`), and a useful `label`. Copy the returned `genui-media` fence into the finished reply where the preview belongs. An optional `caption` is displayed in chat. PNG, JPEG, WebP, GIF, AVIF, BMP, MP4, M4V, WebM, MOV and Ogg video are supported subject to browser decoding. A reply can show four previews. Place related fences together at the top level. A mix of images and videos forms one carousel. Prose separates groups. Video-only runs and private picks stay independent. For images alone, two adjacent images appear side by side in a wide chat. Narrow pairs and groups of three or four start in Carousel. Swipe the picture or use the navigation buttons and arrow keys. Grid shows the whole set. A wide pair offers Compare instead. These layouts also apply to earlier answers.
 
-Open a picture to browse the group in Pi’s native viewer. Swipe at fitted size, use the arrow keys, or select Previous or Next. Each picture needs its own access check. Close to return to the selected picture. Still images are view-only. You can still mark a paused video frame.
+In an image-only group, open a picture to browse the group in Pi’s native viewer. Swipe at fitted size, use the arrow keys, or select Previous or Next. Each picture needs its own access check. Close to return to the selected picture. Still images are view-only.
 
-The upload tool checks that the path names a direct child of this session’s uploads. It does not read the file or verify that it exists. Narrow chats show compact previews. Select an image to expand it in chat. **Open in file viewer** opens the original in Pi Files. Videos have playback controls and do not autoplay. You can open the file viewer even while a video loads. Previews ask for file access as the current reader. Markdown and other ordinary file links still open in the File pane. No external URL, generic local path, HTML or SVG embedding.
+The upload tool checks that the path names a direct child of this session’s uploads. It does not read the file or verify that it exists. Narrow chats show compact previews. Select an image to expand it in chat. Videos have playback controls and do not autoplay. Previews ask for file access as the current reader. Markdown and other ordinary file links still open in the File pane. No external URL, generic local path, HTML or SVG embedding.
 
 For an existing image or video the person explicitly asks to see in the conversation’s working folder, call `son__genui__project_media`. It returns a reference restricted to that conversation, working folder and machine. GenUI plays the original through Pi Files instead of copying or uploading it. Paths outside the working folder, symlinks and hidden paths are not admitted. A sibling directory in the same repository is still outside the conversation’s working folder.
 
 For an outside image or video, call `son__genui__original_media` with its exact full `path`, `kind`, public `label` and optional public `caption`. If the person asks you to choose, use your existing authorized tools to pick an eligible original, at random if requested. Do not put a location in the label or caption. Return the `genui-media` fence unchanged. The reference is bound to the original conversation, machine and working folder. It tracks a path, not a frozen copy. GenUI checks the original again on resolution and rejects hidden files, links and uploads. This does not grant access or use a reader’s private picks.
 
-For uploads, project files and agent-selected originals, use **Open in file viewer** if the browser cannot display the file. GenUI rechecks the reference and Pi Files access before opening it. If the original is no longer reachable, the viewer action disappears. After restoring access or correcting the file, press **Retry preview**. Never make a scratch copy to work around these boundaries.
+After restoring access or correcting the file, press **Retry preview**. Never make a scratch copy to work around these boundaries.
 
 ### Private media requests
 
@@ -230,7 +224,7 @@ Chat cards and the session gallery follow Pi's current semantic colors, UI and c
 
 ## Compatibility and updates
 
-GenUI 0.4.0 was tested on Pi Roam 1.11.0 and 1.12.0. Update the existing library source; you do not need to add a second copy. Reload open GenUI pages after the update. Old pages may reject new preview requests until reloaded; this does not revoke links Pi Files already issued.
+GenUI 0.5.0 was tested on Pi Roam 1.11.0 and 1.12.0. Update the existing library source; you do not need to add a second copy. Reload open GenUI pages after the update. Old pages may reject new preview requests until reloaded; this does not revoke links Pi Files already issued.
 
 If you go back to GenUI 0.2.0, it does not enforce the 0.3.0 display setting, including **Block inline media**. Live references do not render there. Downgrading is not a way to revoke access or erase stored state.
 

@@ -1,5 +1,12 @@
 # GenUI changelog
 
+## [0.5.0] — mixed media carousel
+
+- Swipe between pictures and videos in one carousel, or use the arrows. Press play to start a video. Leaving the slide pauses it. Returning keeps your place.
+- Open a picture to zoom. Image-only galleries still offer Compare and Grid. Private picks and video-only previews stay separate.
+- GenUI no longer offers **Mark frame** or **Open in file viewer**. You can still retry a failed preview or open an ordinary file link in Pi Files.
+- Tested on Pi Roam 1.11.0 and 1.12.0. Reload open chats after updating.
+
 ## [0.4.0] — image galleries and native picture preview
 
 - Compare two images side by side, swipe through a carousel or switch to a grid. Open any image in Pi’s view-only picture preview, then close it to return to the selected image. Adjacent images in earlier answers also group together.

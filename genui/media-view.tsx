@@ -1,23 +1,19 @@
-import { Button, IconButton, ImageViewer, type ImageViewerHandle, type ImageViewerItem } from "@earendil-works/elanor-react";
-import { ImageReview, type Review } from "./image-review.tsx";
-import { snapshot } from "./marked-copy.ts";
-import { pathBelow, withAbortSignal, type Context } from "@earendil-works/pi-roam/v1";
-import { DockToRightIcon, type PlainAccess, useAction, useHeld, useSheet } from "@earendil-works/pi-roam/v1/web";
+import { Button, ImageViewer, type ImageViewerHandle, type ImageViewerItem } from "@earendil-works/elanor-react";
+import { withAbortSignal, type Context } from "@earendil-works/pi-roam/v1";
+import { type PlainAccess, useAction, useHeld, useSheet } from "@earendil-works/pi-roam/v1/web";
 import { Files } from "@earendil-works/pi-roam/v1/files";
-import { FilePane } from "@earendil-works/pi-roam/v1/web/files";
 import { useConversationLocation } from "@earendil-works/pi-roam/v1/web/sessions";
-import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
 import type { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import { createContext, useContext, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { DisplayIntent } from "./media-display.ts";
-import { InlineUploads, ProjectMedia, readMedia, type PreviewSpec } from "./media.ts";
+import { InlineUploads, ProjectMedia, type PreviewSpec } from "./media.ts";
 import { MediaRequestReader } from "./media-request.tsx";
 import { mediaAddress } from "./media-url.ts";
 import { sessionOf, type Target } from "./v2/target.ts";
 import styles from "./media.module.css";
 import cardStyles from "./genui.module.css";
 
-export type GalleryPicture = ImageViewerItem & { origin: HTMLButtonElement; open: (() => void) | undefined };
+export type GalleryPicture = ImageViewerItem & { origin: HTMLButtonElement };
 type GalleryPreview = {
 	index: number;
 	count: number;
@@ -29,14 +25,13 @@ export type PictureRequest = {
 	deliver: (item: GalleryPicture | "failed") => void;
 	release: () => void;
 };
-export const GallerySlide = createContext<{ active: boolean; expand(): void; request?: PictureRequest } | undefined>(undefined);
+export const GallerySlide = createContext<{ active: boolean; expand?(): void; request?: PictureRequest } | undefined>(undefined);
 
 const none = [] as const;
 const unavailable = "Inline preview unavailable. Check access to the original file.";
 
-export function MediaView({ source, snippet, intent }: { source: string; snippet: HTMLElement; intent?: DisplayIntent }) {
-	let spec: PreviewSpec;
-	try { spec = readMedia(source); } catch { return <p>Invalid inline media. Use an upload or a registered project preview.</p>; }
+export function MediaView({ spec, snippet, intent }: { spec?: PreviewSpec; snippet: HTMLElement; intent?: DisplayIntent }) {
+	if (!spec) return <p>Invalid inline media. Use an upload or a registered project preview.</p>;
 	const target = sessionOf(snippet);
 	if (!target) return null;
 	return <Preview {...{ spec, target, snippet, intent }} />;
@@ -69,7 +64,7 @@ function Preview({ spec, target, snippet, intent }: { spec: PreviewSpec; target:
 		<figure ref={root} className={styles.preview} data-genui-media={spec.kind}>
 			<figcaption>{spec.caption || spec.label}</figcaption>
 			{!intent ? null : machine && near ? <Reader key={JSON.stringify([target, location, spec.kind, intent])}
-				folder={location.folder} {...{ spec, target, machine, intent }} />
+				{...{ spec, target, machine, intent }} />
 				: where.kind === "loading" || machine ? <Pending spec={spec} loading />
 				: <small role="status">Inline preview unavailable on this machine.</small>}
 		</figure>
@@ -78,31 +73,31 @@ function Preview({ spec, target, snippet, intent }: { spec: PreviewSpec; target:
 
 type ProjectSpec = Extract<PreviewSpec, { projectRef: string }>;
 type UploadSpec = Extract<PreviewSpec, { path: string }>;
-type ReaderProps<S = PreviewSpec> = { folder: string; spec: S; target: Target; machine: MachineId; intent: DisplayIntent };
-function Reader({ spec, target, machine, intent, folder }: ReaderProps) {
+type ReaderProps<S = PreviewSpec> = { spec: S; target: Target; machine: MachineId; intent: DisplayIntent };
+function Reader({ spec, target, machine, intent }: ReaderProps) {
 	if ("requestRef" in spec) return <MediaRequestReader key={spec.requestRef} {...{ spec, target, machine, intent }} />;
 	return "projectRef" in spec
-		? <ProjectReader folder={folder} key={spec.projectRef} {...{ spec, target, machine, intent }} />
-		: <UploadReader folder={folder} key={spec.path} {...{ spec, target, machine, intent }} />;
+		? <ProjectReader key={spec.projectRef} {...{ spec, target, machine, intent }} />
+		: <UploadReader key={spec.path} {...{ spec, target, machine, intent }} />;
 }
 
-function UploadReader({ spec, target, machine, intent, folder }: ReaderProps<UploadSpec>) {
+function UploadReader({ spec, target, machine, intent }: ReaderProps<UploadSpec>) {
 	const params = { workspace: target.session, machine };
 	const allowed = useHeld(InlineUploads, params, none);
 	const files = useHeld(Files, params, ["access"]);
 	const verify = allowed.kind === "ready" ? allowed.held.plain : undefined;
 	const resolve = useCallback((ctx: Context) => verify!.resolve({ path: spec.path, kind: spec.kind, display: intent }, ctx), [verify, intent, spec.path, spec.kind]);
-	if (verify && files.kind === "ready") return <Authorized key={JSON.stringify(files.held.data.access)} {...{ spec, machine, folder, resolve }} files={files.held.plain} />;
+	if (verify && files.kind === "ready") return <Authorized key={JSON.stringify(files.held.data.access)} {...{ spec, resolve }} files={files.held.plain} />;
 	return <Pending {...{ spec }} loading={allowed.kind === "loading" || files.kind === "loading"} />;
 }
 
-function ProjectReader({ spec, target, machine, intent, folder }: ReaderProps<ProjectSpec>) {
+function ProjectReader({ spec, target, machine, intent }: ReaderProps<ProjectSpec>) {
 	const params = { workspace: target.session, machine };
 	const allowed = useHeld(ProjectMedia, { ...params, conversation: target.conversation }, none);
 	const files = useHeld(Files, params, ["access"]);
 	const verify = allowed.kind === "ready" ? allowed.held.plain : undefined;
 	const resolve = useCallback((ctx: Context) => verify!.resolve({ id: spec.projectRef, kind: spec.kind, display: intent }, ctx), [verify, intent, spec.projectRef, spec.kind]);
-	if (verify && files.kind === "ready") return <Authorized key={JSON.stringify(files.held.data.access)} {...{ spec, machine, folder, resolve }} files={files.held.plain} />;
+	if (verify && files.kind === "ready") return <Authorized key={JSON.stringify(files.held.data.access)} {...{ spec, resolve }} files={files.held.plain} />;
 	return <Pending {...{ spec }} loading={allowed.kind === "loading" || files.kind === "loading"} />;
 }
 
@@ -115,16 +110,12 @@ function Pending({ spec, loading }: { spec: PreviewSpec; loading: boolean }) {
 }
 
 type Display =
-	| { phase: "loading" | "checking" | "unavailable" }
-	| { phase: "fetching" | "ready"; path: string; url: string; modified: number; size: number }
-	| { phase: "undisplayable"; path: string };
+	| { phase: "loading" | "checking" | "unavailable" | "undisplayable" }
+	| { phase: "fetching" | "ready"; path: string; url: string; modified: number; size: number };
 
-function Authorized({ spec, machine, resolve, files, folder }: { folder: string; spec: PreviewSpec; machine: MachineId; resolve: (ctx: Context) => Promise<string>; files: PlainAccess<typeof Files> }) {
-	const { overlap, pending } = useAction(files);
-	const side = useSessionSide();
+function Authorized({ spec, resolve, files }: { spec: PreviewSpec; resolve: (ctx: Context) => Promise<string>; files: PlainAccess<typeof Files> }) {
+	const { overlap } = useAction(files);
 	const [display, show] = useState<Display>({ phase: "loading" });
-	const [review, setReview] = useState<Review>();
-	const [problem, setProblem] = useState<string>();
 	const [attempt, retry] = useState(0);
 	const request = useRef(0);
 	const refocus = useRef(false);
@@ -132,7 +123,6 @@ function Authorized({ spec, machine, resolve, files, folder }: { folder: string;
 	const video = useRef<HTMLVideoElement>(null);
 	const picture = useRef<HTMLImageElement>(null);
 	const [viewer] = useState(() => ImageViewer.createHandle<ImageViewerItem>());
-	const pendingOpen = useRef<AbortController>(null);
 	const url = "url" in display ? display.url : undefined;
 	useLayoutEffect(() => {
 		const player = video.current, image = picture.current;
@@ -141,7 +131,6 @@ function Authorized({ spec, machine, resolve, files, folder }: { folder: string;
 			if (player) { player.pause(); player.removeAttribute("src"); player.load(); }
 		};
 	}, [url]);
-	useLayoutEffect(() => () => pendingOpen.current?.abort(), []);
 	const loading = display.phase === "loading" || display.phase === "fetching" || display.phase === "checking";
 	useLayoutEffect(() => {
 		if (!refocus.current || loading) return;
@@ -151,8 +140,6 @@ function Authorized({ spec, machine, resolve, files, folder }: { folder: string;
 	useLayoutEffect(() => {
 		const current = ++request.current;
 		const pending = new AbortController();
-		setReview(undefined);
-		setProblem(undefined);
 		show({ phase: "loading" });
 		void overlap(async (ctx) => {
 			const working = withAbortSignal(pending.signal, ctx);
@@ -169,23 +156,17 @@ function Authorized({ spec, machine, resolve, files, folder }: { folder: string;
 		return () => { request.current++; pending.abort(); };
 	}, [attempt, overlap, files, resolve]);
 
-	async function recheck(path: string, action: "error" | "open") {
+	async function checkFailedPreview(path: string) {
 		const current = ++request.current;
-		pendingOpen.current?.abort();
-		const pending = new AbortController();
-		if (action === "error") show({ phase: "checking" });
-		else pendingOpen.current = pending;
+		show({ phase: "checking" });
 		const result = await overlap(async ctx => {
-			const working = withAbortSignal(pending.signal, ctx);
-			if (await resolve(working) !== path || current !== request.current) return false;
-			const file = await files.info({ path }, working);
-			return file.path === path && file.kind === "file" && (action !== "open" || display.phase !== "ready" ||
-				(file.size === display.size && file.modified === display.modified));
+			if (await resolve(ctx) !== path || current !== request.current) return false;
+			const file = await files.info({ path }, ctx);
+			return file.path === path && file.kind === "file";
 		});
-		if (current !== request.current || pending.signal.aborted) return;
-		if (result.kind !== "done" || !result.value) show({ phase: "unavailable" });
-		else if (action === "error") show({ phase: "undisplayable", path });
-		else side?.open(FilePane, { machine, path }, { pending: true, focus: true });
+		if (current === request.current) {
+			show({ phase: result.kind === "done" && result.value ? "undisplayable" : "unavailable" });
+		}
 	}
 
 	async function allowed() {
@@ -199,41 +180,26 @@ function Authorized({ spec, machine, resolve, files, folder }: { folder: string;
 		return current === request.current && result.kind === "done" && result.value;
 	}
 
-	const shareable = "path" in spec || ("projectRef" in spec && "path" in display && pathBelow(folder, display.path) !== undefined);
-	async function expand(origin: HTMLElement) {
-		const element = picture.current ?? video.current;
+	async function expand(origin: HTMLButtonElement) {
+		const element = picture.current;
 		if (!element || display.phase !== "ready") return;
-		if (video.current && (video.current.readyState < 2 || video.current.seeking)) {
-			setProblem("Play or pause on a loaded frame first.");
-			return;
-		}
-		video.current?.pause();
-		setProblem(undefined);
 		const current = ++request.current;
 		if (!await allowed()) {
 			if (request.current === current) show({ phase: "unavailable" });
 			return;
 		}
-		if (!origin.isConnected || element.currentSrc !== display.url) return;
-		if (element instanceof HTMLImageElement) {
-			viewer.open({ index: 0, pictures: [{
-				src: display.url, alt: spec.label, width: element.naturalWidth, height: element.naturalHeight,
-			}] }, origin);
-			return;
-		}
-		try {
-			const source = snapshot(element).canvas;
-			setReview({ origin, source, shareable, frame: element.currentTime.toFixed(2) });
-		} catch { setProblem("Couldn’t create a preview. Try the file viewer instead."); }
+		if (!origin.isConnected || origin.closest("[inert]") || element.currentSrc !== display.url) return;
+		viewer.open({ index: 0, pictures: [{
+			src: display.url, alt: spec.label, width: element.naturalWidth, height: element.naturalHeight,
+		}] }, origin);
 	}
 
-	const open = side && "path" in display ? () => void recheck(display.path, "open") : undefined;
 	const failed = display.phase === "undisplayable" || display.phase === "unavailable";
 	const slide = useContext(GallerySlide);
 	const requested = slide?.request;
 	useLayoutEffect(() => {
-		if (slide && (!slide.active || requested)) pendingOpen.current?.abort();
-	}, [slide?.active, requested]);
+		if (slide && !slide.active) video.current?.pause();
+	}, [slide?.active]);
 	useLayoutEffect(() => requested?.release, [requested]);
 	useLayoutEffect(() => {
 		if (!requested) return;
@@ -246,7 +212,7 @@ function Authorized({ spec, machine, resolve, files, folder }: { folder: string;
 				if (!origin || !element || !await allowed() || !origin.isConnected || element.currentSrc !== display.url)
 					throw new Error(unavailable);
 				if (cancelled) return;
-				requested.deliver({ origin, open, src: display.url, alt: spec.label,
+				requested.deliver({ origin, src: display.url, alt: spec.label,
 					width: element.naturalWidth, height: element.naturalHeight });
 			} catch {
 				if (!cancelled) show({ phase: "unavailable" });
@@ -257,16 +223,18 @@ function Authorized({ spec, machine, resolve, files, folder }: { folder: string;
 	let content;
 	if ("url" in display) {
 		const loaded = () => show(current => current === display ? { ...display, phase: "ready" } : current);
-		const onError = () => void recheck(display.path, "error");
+		const onError = () => void checkFailedPreview(display.path);
 		if (spec.kind === "image") {
 			const image = <img ref={picture} alt={spec.label} src={display.url} loading={requested ? "eager" : "lazy"} decoding="async" onLoad={loaded} onError={onError} />;
 			content = (
-				<button ref={button} className={styles.pictureButton} onClick={event => slide ? slide.expand() : void expand(event.currentTarget)} aria-label={`Expand ${spec.label}`}>
+				<button ref={button} className={styles.pictureButton} onClick={event => slide?.expand ? slide.expand() : void expand(event.currentTarget)} aria-label={`Expand ${spec.label}`}>
 					{image}
 				</button>
 			);
 		} else {
-			content = <video ref={video} aria-label={spec.label} src={display.url} controls playsInline preload="metadata" onLoadedMetadata={loaded} onError={onError} />;
+			content = <video ref={video} aria-label={spec.label} src={display.url} controls playsInline preload="metadata"
+				onPlay={event => { if (slide && !slide.active) event.currentTarget.pause(); }}
+				onLoadedMetadata={loaded} onError={onError} />;
 		}
 	} else if (failed) {
 		const message = spec.kind === "image" ? "This browser could not display the image." : "This browser could not play the video.";
@@ -278,30 +246,22 @@ function Authorized({ spec, machine, resolve, files, folder }: { folder: string;
 				{display.phase === "checking" ? "Checking file access…" : `Loading ${spec.kind}…`}
 			</small>}
 			{content}
-			{!slide && spec.kind === "image" && display.phase === "ready" && <PicturePreview handle={viewer} openFile={open} />}
-			{review && display.phase === "ready" && <ImageReview {...review} label={spec.label} allowed={allowed} open={open} close={() => setReview(undefined)} />}
-			{problem && <small role="status">{problem}</small>}
-			{(failed || problem || (spec.kind === "video" && open)) && <div className={styles.actions}>
-				{open && <Button hierarchy="tertiary" density="compact" disabled={pending} onClick={open}>Open in file viewer</Button>}
-				{spec.kind === "video" && display.phase === "ready" && shareable && <Button hierarchy="tertiary" density="compact"
-					data-mark-frame="" onClick={event => void expand(event.currentTarget)}>Mark frame</Button>}
-				{failed && <Button ref={button} hierarchy="tertiary" density="compact" onClick={event => {
+			{!slide?.expand && spec.kind === "image" && display.phase === "ready" && <PicturePreview handle={viewer} />}
+			{failed && <div className={styles.actions}>
+				<Button ref={button} hierarchy="tertiary" density="compact" onClick={event => {
 					refocus.current = event.detail === 0;
 					retry(attempt + 1);
-				}}>Retry preview</Button>}
+				}}>Retry preview</Button>
 			</div>}
 		</>
 	);
 }
 
-export function PicturePreview({ handle, openFile, gallery }: {
+export function PicturePreview({ handle, gallery }: {
 	gallery?: GalleryPreview;
 	handle: ImageViewerHandle<ImageViewerItem>;
-	openFile: (() => void) | undefined;
 }) {
 	const sheet = useSheet();
-	const afterClose = useRef<(() => void) | undefined>(undefined);
-	useLayoutEffect(() => () => { afterClose.current = undefined; }, []);
 	const index = gallery?.index;
 	const count = gallery?.count;
 	const item = gallery?.item;
@@ -312,17 +272,11 @@ export function PicturePreview({ handle, openFile, gallery }: {
 			slot === index && picture ? picture : { src: "", width: 320, height: 120, alt: "" });
 		handle.open({ index, pictures }, picture?.origin);
 	}, [handle, index, count, item]);
-	function ended() {
-		gallery?.close();
-		const run = afterClose.current;
-		afterClose.current = undefined;
-		run?.();
-	}
 	return <ImageViewer.Root handle={handle} open={sheet.isOpen("picture")}
 		onIndexChange={(next, { reason }) => {
 			if (reason !== "imperative-action" && sheet.isOpen("picture")) gallery?.step(next);
 		}}
-		onOpenChange={next => next ? sheet.open("picture", { ended }) : sheet.close()}>
+		onOpenChange={next => next ? sheet.open("picture", { ended: gallery?.close }) : sheet.close()}>
 		<ImageViewer.Popup data-genui-picture="" zoom={{}}>
 			<ImageViewer.Picture renderItem={gallery ? picture => picture === item ? null : <span /> : undefined} />
 			{gallery && <>
@@ -333,12 +287,6 @@ export function PicturePreview({ handle, openFile, gallery }: {
 					{item === "loading" ? "Loading picture…" : "Picture unavailable"}
 				</span>}
 			</>}
-			{openFile && <ImageViewer.Actions aria-label="Picture actions">
-				<IconButton aria-label="Open in file viewer" title="Open in file viewer" data-open-file=""
-					onClick={() => { afterClose.current = openFile; sheet.close(); }}>
-					<DockToRightIcon />
-				</IconButton>
-			</ImageViewer.Actions>}
 			<ImageViewer.Close aria-label="Close preview" />
 		</ImageViewer.Popup>
 	</ImageViewer.Root>;

@@ -14,6 +14,7 @@ import { sessionOf, type Target } from "./v2/target.ts";
 import styles from "./media.module.css";
 
 export type Slot = { snippet: HTMLElement; mount: HTMLElement; block: number; source: string; rootIndex?: number };
+export type GalleryEntry = { slot: Slot; spec: Exclude<PreviewSpec, { requestRef: string }> };
 type Candidate = { visible: Set<HTMLElement>; prompt: HTMLDivElement | null };
 const elections = new WeakMap<HTMLElement, Election>();
 const mountElection = new WeakMap<HTMLElement, Election>();
@@ -172,15 +173,21 @@ function MountedAnswer({ slots, target }: { slots: readonly Slot[]; target: Targ
 		if (!scope || scope !== once || !asking) showOnce(undefined);
 	}, [scope, once, asking]);
 	const { hosts, firstValid, known } = useMemo(() => {
-		const hosts: { slot: Slot; group?: readonly Slot[] }[] = [];
+		const hosts: { slot: Slot; spec: PreviewSpec | undefined; group?: GalleryEntry[] }[] = [];
 		const known: Slot[] = [];
 		let firstValid: Slot | undefined;
-		let run: Slot[] = [];
+		let run: GalleryEntry[] = [];
 		const flush = () => {
-			if (!run.length) return;
-			const [slot] = run;
-			hosts.push(run.length > 1 ? { slot, group: run } : { slot });
-			known.push(slot);
+			const first = run[0];
+			if (!first) return;
+			const hasImage = run.some(({ spec }) => spec.kind === "image");
+			if (hasImage && run.length > 1) {
+				hosts.push({ ...first, group: run });
+				known.push(first.slot);
+			} else {
+				hosts.push(...run);
+				known.push(...run.map(({ slot }) => slot));
+			}
 			run = [];
 		};
 		for (const slot of slots) {
@@ -188,13 +195,13 @@ function MountedAnswer({ slots, target }: { slots: readonly Slot[]; target: Targ
 			try { spec = readMedia(slot.source); } catch { spec = undefined; }
 			if (spec) firstValid ??= slot;
 			const original = spec && !("requestRef" in spec) ? spec : undefined;
-			if (original?.kind === "image" && slot.rootIndex !== undefined) {
-				const previous = run[run.length - 1]?.rootIndex;
+			if (original && slot.rootIndex !== undefined) {
+				const previous = run[run.length - 1]?.slot.rootIndex;
 				if (previous !== undefined && slot.rootIndex !== previous + 1) flush();
-				run.push(slot);
+				run.push({ slot, spec: original });
 			} else {
 				flush();
-				hosts.push({ slot });
+				hosts.push({ slot, spec });
 				if (original) known.push(slot);
 			}
 		}
@@ -212,12 +219,12 @@ function MountedAnswer({ slots, target }: { slots: readonly Slot[]; target: Targ
 		returnFocus.current = !!candidate.prompt?.contains(document.activeElement) || !!status.current?.contains(document.activeElement);
 	};
 	const onceHere = () => { beforeChoice(); showOnce(scope); };
-	return <>{hosts.map(({ slot, group }) => createPortal(<>
+	return <>{hosts.map(({ slot, spec, group }) => createPortal(<>
 		{own === slot && <div ref={node => { candidate.prompt = node; }} tabIndex={-1} data-genui-display-prompt="">
 			<InlineDisplayControls display={display} surface="inline" beforeChange={beforeChoice} once={() => showOnce(scope)} />
 		</div>}
 		{group ? <MediaGallery key={scope} slots={group} intent={intent} />
-			: <MediaView source={slot.source} snippet={slot.snippet} intent={intent} />}
+			: <MediaView spec={spec} snippet={slot.snippet} intent={intent} />}
 		{slot === firstValid && <div ref={status} tabIndex={-1} className={styles.displayStatus} data-genui-display-status="">
 			{policy?.mode === "blocked" || "message" in display || privateAsk ? <>
 				<span role="status">{policy?.mode === "blocked" ? "Inline pictures and videos are off for you."

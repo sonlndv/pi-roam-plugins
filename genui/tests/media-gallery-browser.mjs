@@ -23,9 +23,10 @@ const tail = "End of the gallery transcript.";
 const labels = ["Light reference", "Dark reference", "Standalone reference"];
 const names = ["light", "dark", "standalone"].map(name => `12345678-gallery-${name}.png`);
 const screenshots = process.env.GENUI_MEDIA_GALLERY_SCREENSHOTS;
-const fence = (path, label) => "```genui-media\n" + JSON.stringify({ path, label, kind: "image" }) + "\n```";
+const fence = (path, label, kind = "image") => "```genui-media\n" + JSON.stringify({ path, label, kind }) + "\n```";
 
 async function compare(name, viewport, narrow, four = false) {
+	const mixed = name === "mixed";
 	const initial = narrow ? carousel : gallery;
 	const overview = narrow ? grid : gallery;
 	const t = await openPage({ plugins: [plugin, TEST_MODEL_PROVIDER], as: owner, viewport }, context);
@@ -118,8 +119,10 @@ async function compare(name, viewport, narrow, four = false) {
 		}), ["#f4eee0", "#20263b", "#b0c5ad"]);
 		const paths = names.map(file => join(folder, file));
 		await Promise.all(paths.map((path, i) => writeFile(path, Buffer.from(pngs[i], "base64"))));
+		const clip = join(folder, "12345678-between.webm");
+		if (mixed) await cp("tests/fixtures/silent-preview.webm", clip);
 		const provider = await testModelProvider(server, { workspace: pi, by: as, script: [[
-			anchor, fence(paths[0], labels[0]), fence(paths[1], labels[1]), ...(four ? [fence(paths[2], labels[2]), fence(paths[0], labels[0])] : [prose, fence(paths[2], labels[2])]),
+			anchor, fence(paths[0], labels[0]), ...(mixed ? [fence(clip, "Middle clip", "video")] : []), fence(paths[1], labels[1]), ...(four ? [fence(paths[2], labels[2]), fence(paths[0], labels[0])] : [prose, fence(paths[2], labels[2])]),
 			...Array.from({ length: 24 }, (_, i) => `Transcript continuation ${i + 1}.`), tail,
 		].join("\n\n")] }, context);
 		const agent = await server.host.root(async ctx => {
@@ -144,10 +147,73 @@ async function compare(name, viewport, narrow, four = false) {
 		assert.equal(await view(inline => document.querySelectorAll(inline).length, inline), 1);
 		assert.equal(await view(() => document.querySelectorAll("[data-genui-media] img").length), 0);
 		assert.equal(await view(() => [...document.querySelectorAll("[data-genui-media] figcaption")]
-			.filter(el => !el.closest("[hidden], [inert]")).length), four ? 4 : 3);
+			.filter(el => !el.closest("[hidden], [inert]")).length), four || mixed ? 4 : 3);
 		assert.equal(await view(() => [...document.querySelectorAll("[data-media-gallery] button")].some(button =>
 			["Next image", "Previous image", "Grid", "Carousel", "Compare"].includes(
 				button.getAttribute("aria-label") ?? button.textContent.trim()))), false, `${name}: no controls before consent`);
+
+		if (mixed) {
+			assert.equal(await view(() => document.querySelectorAll("[data-genui-media] video").length), 0);
+			await b.click(once);
+			const next = carousel + ' button[aria-label="Next slide"]';
+			const prev = carousel + ' button[aria-label="Previous slide"]';
+			const first = carousel + ' img[alt="Light reference"]';
+			const video = carousel + ' video';
+			await wait("one mixed carousel", () => view(sel => document.querySelector(sel)?.querySelectorAll("figure").length === 3, carousel));
+			await reveal(first);
+			assert.equal(await view(() => document.querySelector("video") !== null), false);
+			await b.click(first);
+			await wait("single native still", () => view(() => !!document.querySelector("[data-genui-picture] img")?.naturalWidth));
+			await b.escape();
+			await wait("return to mixed gallery", () => view(() => !document.querySelector("[data-genui-picture]")));
+			await b.click(next);
+			await wait("silent clip", () => view(sel => document.querySelector(sel)?.videoWidth > 0, video));
+			assert.ok(await view(sel => {
+				const v = document.querySelector(sel);
+				return v.paused && v.controls && !v.autoplay && v.playsInline && !v.closest("figure").querySelector("button");
+			}, video));
+			assert.equal((await transfers())[1].length, 0, "last slide not loaded in advance");
+			await view(async sel => {
+				const v = document.querySelector(sel);
+				v.muted = true;
+				v.loop = true;
+				await v.play();
+			}, video);
+			await wait("playback", () => view(sel => document.querySelector(sel).currentTime > .1, video));
+			const {x, y} = await reveal(video);
+			for (const dx of [120, 60, 0, -60, -120]) await b.call("Input.dispatchTouchEvent", {
+				type: dx === 120 ? "touchStart" : "touchMove", touchPoints: [{ x: x + dx, y }],
+			});
+			await b.call("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+			await wait("swipe from playing video to final image", () => view(sel =>
+				document.querySelector(sel + ' img[alt="Dark reference"]')?.naturalWidth > 0 &&
+				document.querySelector(sel + ' [role=status]')?.textContent === "3 of 3", carousel));
+			const pausedAt = await view(sel => {
+				const v = document.querySelector(sel);
+				return v.paused && v.currentTime;
+			}, video);
+			assert.ok(pausedAt > 0, "pause offscreen without rewinding");
+			await b.click(prev);
+			await wait("back on middle clip", () => view(sel => !document.querySelector(sel).closest("[inert]"), video));
+			assert.ok(await view((sel, time) => {
+				const v = document.querySelector(sel);
+				return v.paused && v.currentTime === time;
+			}, video, pausedAt));
+			await view(sel => document.querySelector(sel).focus(), prev);
+			await b.call("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowLeft", code: "ArrowLeft", windowsVirtualKeyCode: 37 });
+			await b.call("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowLeft", code: "ArrowLeft", windowsVirtualKeyCode: 37 });
+			await wait("keyboard return to first", () => view(sel => !document.querySelector(sel).closest("[inert]"), first));
+			await view(sel => {
+				const v = document.querySelector(sel);
+				v.addEventListener("play", () => performance.mark("hidden-play"), { once: true });
+				void v.play().catch(error => { if (error.name !== "AbortError") throw error; });
+			}, video);
+			await wait("late playback stops on a hidden slide", () => view(sel =>
+				performance.getEntriesByName("hidden-play").length && document.querySelector(sel).paused, video));
+			assert.deepEqual(b.errors, []);
+			console.log("Verified mixed still, video, still with native expansion, lazy loading, swipe, pause, position and keyboard.");
+			return;
+		}
 
 		const viewer = "[data-genui-picture]";
 		const current = viewer + " [data-current] img[data-image-viewer-picture][alt]:not([alt=''])";
@@ -158,7 +224,7 @@ async function compare(name, viewport, narrow, four = false) {
 			}, current, label));
 			await view(selector => Promise.all(document.querySelector(selector).getAnimations({subtree:true})
 				.map(animation => animation.finished.catch(() => {}))), viewer);
-			assert.equal(await view(() => !!document.querySelector("[data-genui-review], [data-ink], [data-review-action]")), false);
+			assert.equal(await view(() => !!document.querySelector("[data-genui-review], [data-ink], [data-review-action], [data-open-file]")), false);
 			assert.equal(await view(selector => document.querySelectorAll(selector + " [inert] img").length, viewer), 0,
 				"Native neighboring slots never render original URLs");
 		};
@@ -237,7 +303,13 @@ async function compare(name, viewport, narrow, four = false) {
 			await b.click(image(labels[2]));
 			await loaded(labels[2]);
 			await writeFile(paths[2], Buffer.concat([Buffer.from(pngs[2], "base64"), Buffer.from("changed")]));
-			await b.click(viewer + " [data-open-file]");
+			await b.escape();
+			await wait("preview closed", () => view(selector => !document.querySelector(selector), viewer));
+			await b.click(image(labels[2]));
+			await wait("changed picture refused on reopen", () => view(selector =>
+				document.querySelector(selector)?.textContent.includes("Picture unavailable"), viewer));
+			await b.escape();
+			await wait("failed preview closed", () => view(selector => !document.querySelector(selector), viewer));
 			await wait("reject changed original", () => view(() => [...document.querySelectorAll("[data-media-gallery] button")]
 				.some(button => button.textContent.trim() === "Retry preview" && !button.closest("[inert]"))));
 			assert.deepEqual((await readdir(folder)).sort(), files, "Viewing images never uploads a copy");
@@ -410,6 +482,7 @@ try {
 	const manifest = join(plugin, "plugin.json");
 	await writeFile(manifest, JSON.stringify({ ...JSON.parse(await readFile(manifest, "utf8")), default: "on" }));
 	if (screenshots) await mkdir(screenshots, { recursive: true });
+	await compare("mixed", { ...PHONE, width: 375, height: 740 }, true);
 	await compare("desktop", { width: 1280, height: 850, phone: false }, false);
 	await compare("four", { width: 1280, height: 850, phone: false }, false, true);
 	await compare("phone", { ...PHONE, width: 320, height: 640 }, true);

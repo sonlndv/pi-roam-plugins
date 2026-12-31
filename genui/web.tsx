@@ -13,9 +13,6 @@ import { InlineDisplaySettings } from "./media-display-controls.tsx";
 import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { maxMediaPerAnswer } from "./media.ts";
-import { Composer } from "@earendil-works/elanor-react";
-import type { MentionChip } from "@earendil-works/pi-roam/v1/web/mentions";
-import { ReviewDrafts, type Draft } from "./image-review.tsx";
 import { MediaAnswer, removeMediaMount } from "./media-answer.tsx";
 import { MediaAccess, MediaAccessPart } from "./media-access.tsx";
 import { Card } from "./card.tsx";
@@ -160,29 +157,21 @@ export default defineFacet((_host, self) => {
 		component: () => <InlineDisplaySettings surface="preferences" />,
 	});
 	const composers = new Set<ComposerButtonProps>();
-	const drafts = new Map<ComposerButtonProps, Draft>();
 	function Target(props: ComposerButtonProps) {
-		const actions = Composer.useActions<MentionChip>();
-		const anchor = useRef<HTMLSpanElement>(null);
 		useLayoutEffect(() => {
-			const element = anchor.current?.closest<HTMLElement>("[data-composer]");
 			composers.add(props);
-			if (element) drafts.set(props, { element, actions });
 			return () => {
 				composers.delete(props);
-				drafts.delete(props);
 			};
-		}, [props, actions]);
-		return <span hidden ref={anchor} />;
+		}, [props]);
+		return null;
 	}
 	function Foot(props: AnswerFootProps) {
 		const { answer, BuiltIn } = props;
 		return (
 			<>
 				{/(?:`{3,}|~{3,})\s*(?:ui|genui(?:-media)?)\s*$/m.test(answer.markdown) && (
-					<ReviewDrafts value={drafts}>
-						<Cards key={answer.key} markdown={answer.markdown} answerKey={answer.key} composers={composers} />
-					</ReviewDrafts>
+					<Cards key={answer.key} markdown={answer.markdown} answerKey={answer.key} composers={composers} />
 				)}
 				<BuiltIn {...props} />
 			</>

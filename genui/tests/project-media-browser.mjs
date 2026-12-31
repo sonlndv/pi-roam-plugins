@@ -194,7 +194,7 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 		.unsetRole({ party: { kind: "person", person: viewer.person } }, ctx), context);
 	await assert.rejects(resolve(viewerClient), "a previously authorized viewer lost access");
 	const reply = await testModelProvider(server, { workspace: pi, by: as, name: "Reply with returned refs", script: [[
-		"Here are the original files.", first[0], second[0], captioned, `Notes: \`${note}\``,
+		"Here are the original files.", first[0], "Play the original clip.", second[0], "Check the fallback.", captioned, `Notes: \`${note}\``,
 	].join("\n\n")] }, context);
 	await b.size({ ...PHONE, width: 320, height: 640 });
 	const hold = () => b.call("Fetch.enable", { patterns: [{ resourceType: "Image" }, { resourceType: "Media" }] });
@@ -258,23 +258,10 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 	await wait(`(document.querySelector('figure[data-genui-media="video"]')?.scrollIntoView({block:'center'}), ${clip}?.src)`);
 	assert.ok(await b.evaluate(`${clip}.readyState === 0`));
 	assert.match(await b.evaluate(status(`${clip}.closest('figure')`)) ?? "", /Loading video/);
-	const viewerButton = `${clip}.closest('figure').querySelector('button')`;
 	await b.evaluate(`${clip}.focus()`);
 	assert.ok(await b.evaluate(`${clip}.controls && ${clip} === document.activeElement`), "native controls are reachable without metadata");
-	for (let i = 0; i < 10 && !await b.evaluate(`${viewerButton} === document.activeElement`); i++) {
-		for (const type of ["keyDown", "keyUp"]) {
-			await b.call("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
-		}
-	}
-	assert.ok(await b.evaluate(`(() => {
-		const control = ${viewerButton};
-		if (!control || control.disabled || control !== document.activeElement) return false;
-		const box = control.getBoundingClientRect();
-		return control.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)) &&
-			${clip}.paused && ${clip}.readyState === 0;
-	})()`), "Tab reaches a visible, enabled Pi Files fallback without starting a waiting video");
+	assert.ok(await b.evaluate(`!${clip}.closest('figure').querySelector('button') && ${clip}.paused`));
 	const afterLandscape = await trackPosition(clip);
-	const afterVideo = await trackPosition(viewerButton);
 	await b.screenshot("dist/inline-loading.png");
 	await release();
 	await wait(`${img}?.naturalWidth > 0 && !${status(picture)}`);
@@ -283,7 +270,7 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 	const payload = await b.evaluate(`fetch(${img}.currentSrc).then(r=>r.arrayBuffer()).then(data=>Array.from(new Uint8Array(data)))`);
 	assert.deepEqual(Buffer.from(payload), png, "served PNG is byte-for-byte the original");
 	await wait(`${clip}?.videoWidth > 0 && !${status(`${clip}.closest('figure')`)}`);
-	await afterVideo("File viewer below a video");
+	assert.ok(await b.evaluate(`!${clip}.closest('figure').querySelector('button')`));
 	assert.ok(await b.evaluate(`${clip}.controls && ${clip}.playsInline && !${clip}.autoplay && ${clip}.paused && ${clip}.currentTime === 0`));
 	await b.evaluate(`${img}.scrollIntoView({block:'center'})`);
 	await b.screenshot("dist/inline-landscape.png");
@@ -294,7 +281,8 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 	assert.deepEqual(Buffer.from(bytes), movie, "served video is byte-for-byte the original");
 	const fallback = `[...document.querySelectorAll('[data-genui-media]')].find(x=>x.querySelector('figcaption').textContent.startsWith('Unsupported bytes'))`;
 	await b.evaluate(`${fallback}.scrollIntoView({block:'center'})`);
-	await wait(`${fallback}.textContent.includes('Open in file viewer')`);
+	await wait(`${fallback}.textContent.includes('Retry preview')`);
+	assert.ok(await b.evaluate(`${fallback}.querySelectorAll('button').length === 1 && !${fallback}.innerText.includes('Open in file viewer')`));
 	assert.match(await b.evaluate(`${fallback}.innerText`), /browser.*image/i);
 	await b.screenshot("dist/inline-decode-error.png");
 	const press = async (figure, text) => {
@@ -302,23 +290,13 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 		await b.enter();
 	};
 	const pane = `document.querySelector('[data-files-pane-file]')`;
-	await press(fallback, "Open in file viewer");
-	await wait(`${pane}?.getAttribute('data-files-pane-file') === ${JSON.stringify(corrupt)}`);
-	await t.open(targetPath([pi, session], { kind: "workspace", workspace: session }));
-	await wait(`(${fallback}?.scrollIntoView({block:'center'}), !${pane} && ${fallback}?.textContent.includes('Open in file viewer'))`);
-	await b.evaluate(`(() => {
-		const [open, retry] = ${fallback}.querySelectorAll('button');
-		open.click();
-		retry.click();
-	})()`);
-	await wait(`${fallback}?.textContent.includes('Open in file viewer') && !${fallback}.querySelector('button').disabled`);
-	assert.ok(await b.evaluate(`!${pane}`), "retry cancels a pending viewer open");
+	await b.evaluate(`void (window.failedRetry = ${fallback}.querySelector('button'))`);
 	await press(fallback, "Retry preview");
-	await wait(`${fallback}.textContent.includes('Open in file viewer') && !${fallback}.querySelector('button').disabled`);
+	await wait(`!failedRetry.isConnected && ${fallback}.textContent.includes('Retry preview')`);
 	assert.ok(await b.evaluate(`document.activeElement.innerText === 'Retry preview'`), "keyboard retry stays reachable after another failure");
 	await rename(corrupt, corrupt + ".backup");
 	await symlink(outside, corrupt);
-	await press(fallback, "Open in file viewer");
+	await press(fallback, "Retry preview");
 	await wait(`${fallback}?.textContent.includes('Inline preview unavailable.')`);
 	assert.ok(await b.evaluate(`!${fallback}.textContent.includes('Open in file viewer') && !${pane}`));
 	await b.screenshot("dist/inline-access-error.png");
@@ -359,36 +337,8 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 	await b.enter();
 	await wait("document.querySelector('[data-genui-picture] [data-image-viewer-picture]')?.naturalWidth > 0");
 	assert.ok(await b.evaluate(`!document.querySelector('[data-review-action=note], [data-review-action=attach], [data-ink]')`), "Working-folder images open without markup");
-	await b.click('[data-genui-picture] [data-open-file]');
-	const full = `${pane}?.querySelector('[data-files-image]')`;
-	await wait(`${pane}?.getAttribute('data-files-pane-file') === ${JSON.stringify(corrupt)} && ${full}?.naturalHeight === 990`);
-	// On a short phone, the center of a tall picture can land exactly under the
-	// Files footer even while its upper portion is visible. Move that pane once.
-	const portraitWheel = await b.evaluate(`(() => {
-		const trigger = document.querySelector('[data-files-picture-open]');
-		const filePane = trigger?.closest('[data-files-pane-file]');
-		const footer = filePane?.querySelector('[data-files-foot]');
-		const body = trigger?.closest('[data-files-shown]');
-		if (!footer || !body || !filePane.contains(body) || body.scrollHeight <= body.clientHeight) return null;
-		const rect = trigger.getBoundingClientRect(), bodyRect = body.getBoundingClientRect();
-		const footerTop = footer.getBoundingClientRect().top;
-		const x = rect.left + rect.width / 2, centerY = rect.top + rect.height / 2;
-		if (centerY < footerTop || !footer.contains(document.elementFromPoint(x, centerY))) return null;
-		const top = Math.max(0, rect.top, bodyRect.top);
-		const bottom = Math.min(innerHeight, rect.bottom, bodyRect.bottom, footerTop);
-		const y = (top + bottom) / 2;
-		return bottom > top && trigger.contains(document.elementFromPoint(x, y))
-			? { x, y, deltaY: Math.max(30, Math.ceil(centerY - bottom + 24)) } : null;
-	})()`);
-	if (portraitWheel) {
-		await b.call("Input.dispatchMouseEvent", { type: "mouseWheel", deltaX: 0, ...portraitWheel });
-		await b.evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))');
-	}
-	await b.settled("[data-files-picture-open]");
-	await b.evaluate(`document.querySelector('[data-files-picture-open]').focus()`);
-	await b.enter();
-	await wait(`document.querySelector('[data-files-viewer] img')?.naturalHeight === 990`);
-	await b.settled("[data-files-viewer]");
+	await wait(`document.querySelector('[data-genui-picture] [data-image-viewer-picture]')?.naturalHeight === 990`);
+	assert.ok(await b.evaluate(`!document.querySelector('[data-open-file]') && !${pane}`));
 	await b.screenshot("dist/inline-portrait-full.png");
 	await b.escape();
 	await t.open(targetPath([pi, session], { kind: "workspace", workspace: session }));
@@ -409,15 +359,20 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 	await use(originals, "Pick a random picture and video from outside the project. Show both.");
 	const selectedPhoto = 'document.querySelector(\'[data-genui-media] img[alt="Chosen photo"]\')';
 	const selectedMovie = 'document.querySelector(\'[data-genui-media] video[aria-label="Chosen movie"]\')';
-	const seeOriginals = () => wait(`([...document.querySelectorAll('[data-genui-media]')].find(el =>
-		el.querySelector('figcaption')?.textContent === 'Chosen movie')?.scrollIntoView({block:'center'}),
-		${selectedPhoto}?.naturalWidth && ${selectedMovie}?.videoWidth)`);
-	await seeOriginals();
+	const seePhoto = () => wait(`(document.querySelector('[data-media-gallery="carousel"]')?.scrollIntoView({block:'center'}), ${selectedPhoto}?.naturalWidth > 0)`);
+	const nextSlide = async () => {
+		await b.evaluate(`${selectedPhoto}.closest('[data-media-gallery]').querySelector('[aria-label="Next slide"]').click()`);
+		await wait(`${selectedMovie}?.videoWidth > 0 && !${selectedMovie}.closest('[inert]')`);
+	};
+	await seePhoto();
+	assert.ok(await b.evaluate(`!${selectedMovie}`), "No outside clip before navigation");
 	await b.evaluate(`${selectedPhoto}.closest('button').click()`);
 	await wait("document.querySelector('[data-genui-picture] [data-image-viewer-picture]')?.naturalWidth > 0");
-	assert.ok(await b.evaluate(`!document.querySelector('[data-review-action=note]') && !${selectedMovie}.closest('figure').querySelector('[data-mark-frame]')`));
+	assert.ok(await b.evaluate(`!document.querySelector('[data-review-action=note]')`));
 	await b.escape();
 	await wait("!document.querySelector('[data-genui-picture]')");
+	await nextSlide();
+	assert.ok(await b.evaluate(`!${selectedMovie}.closest('figure').querySelector('[data-mark-frame]')`));
 	for (const [element, expected] of [[selectedPhoto, png], [selectedMovie, movie]]) {
 		const data = await b.evaluate(`fetch(${element}.currentSrc).then(r=>r.arrayBuffer()).then(data=>Array.from(new Uint8Array(data)))`);
 		assert.deepEqual(Buffer.from(data), expected);
@@ -440,13 +395,16 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 	await wait(`!${img} && !${selectedPhoto} && !${selectedMovie}`);
 	await client.root(async ctx => withTicks(await ctx.get(AgentKind.contract, { workspace: session, thing: agent }), "configure")
 		.moveLocation({ conversation: "1", location: { machine, folder } }, ctx), context);
-	await seeOriginals();
+	await seePhoto();
+	await nextSlide();
+	await b.evaluate(`window.chosenVideo = ${selectedMovie}; chosenVideo.muted = true; chosenVideo.loop = true; void chosenVideo.play()`);
+	await wait("chosenVideo.currentTime > 0.1");
 	await client.root(async ctx => (await ctx.get(InlineDisplay, {}))
 		.choose({ mode: "blocked", expectedRevision: baseline ? 2 : 1 }, ctx), context);
-	await wait(`!${selectedPhoto} && !${selectedMovie}`);
+	await wait(`!${selectedPhoto} && !${selectedMovie} && chosenVideo.paused && !chosenVideo.hasAttribute("src")`);
 	await assert.rejects(resolve(client, {}, external));
 	assert.deepEqual(b.errors, []);
-	console.log("Verified project and outside worker tools + inline original PNG/video bytes and mobile playback; file fallback; viewer access and registration denial; session, conversation, machine, forged ref, kind, outside, symlink and move checks; no uploads written.");
+	console.log("Verified project and outside worker tools + inline original PNG/video bytes and mobile playback; decode retry; viewer access and registration denial; session, conversation, machine, forged ref, kind, outside, symlink and move checks; no uploads written.");
 } finally {
 	if (home === undefined) delete process.env.HOME;
 	else process.env.HOME = home;

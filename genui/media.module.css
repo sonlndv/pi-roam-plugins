@@ -94,11 +94,14 @@
 	scroll-snap-stop: always;
 }
 .galleryControls button[aria-disabled] { font-size: 1.5rem; }
-.gallery[data-media-gallery="carousel"] .preview > :is(.loading, .pictureButton) {
+.gallery[data-mixed] .galleryBar { justify-content: flex-end; }
+.gallery[data-media-gallery="carousel"] .preview > :is(.loading, .pictureButton, video) {
 	--slot: clamp(44px, min(56.25cqi, 45vh), 24rem);
 	block-size: var(--slot);
 	min-block-size: 0;
 }
+.gallery[data-media-gallery="carousel"] .preview > video { inline-size: 100%; }
+.gallery[data-media-gallery="carousel"] .loading:has(+ video) { block-size: auto; }
 .gallery[data-media-gallery="carousel"] .pictureButton {
 	display: grid;
 	place-items: center;

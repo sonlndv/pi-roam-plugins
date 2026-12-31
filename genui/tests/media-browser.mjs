@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { reviewMedia } from "./markup-browser.mjs";
+import { checkPicture } from "./picture-browser.mjs";
 import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
@@ -13,7 +13,7 @@ import { BROWSER_SKIP, PHONE, TEST_MODEL_PROVIDER, ids, openPage, owner, targetP
 if (BROWSER_SKIP) throw new Error(BROWSER_SKIP);
 const root = await mkdtemp(join(tmpdir(), "genui-media-"));
 const plugin = join(root, "plugin");
-const png = await readFile("tests/fixtures/markup-mock.png");
+const png = await readFile("tests/fixtures/reading-list.png");
 const caption = "Hình minh họa chi tiết tiếng Việt. ".repeat(6) + "DữLiệu".repeat(32);
 const fence = (path, label, kind = "image", caption) => "```genui-media\n" + JSON.stringify({ path, label, kind, caption }) + "\n```";
 let t;
@@ -50,9 +50,10 @@ try {
 	const provider = await testModelProvider(server, { workspace: pi, by: as, script: [[
 		"An inline picture follows.", fence(image, "Test image", "image", caption),
 		"An inline silent video follows.", fence(video, "Silent video", "video"),
-		fence(elsewhere, "Outside scope"), fence(symlinkOut, "Link outside scope"),
+		"Check a file outside the upload folder.", fence(elsewhere, "Outside scope"),
+		"Check a link to that file.", fence(symlinkOut, "Link outside scope"),
 		"```genui\n" + JSON.stringify({ kind: "decision", title: "Keep a standalone decision", questions: [{ id: "Q1", prompt: "Ready?", options: [{ label: "Yes" }, { label: "No" }] }] }) + "\n```",
-	].join("\n\n"), "Received marked copies."] }, context);
+	].join("\n\n"), "Received the reply."] }, context);
 	const agent = await server.host.root(async ctx => {
 		const gives = await ctx.get(Gives, { workspace: session, callerKey: callerKeyOf(by) });
 		return Object.entries(await until(gives.answers, list => Object.values(list).some(row => row.kind === AgentKind.name), ctx)).find(([, row]) => row.kind === AgentKind.name)[0];
@@ -136,8 +137,9 @@ try {
 	await wait("document.querySelector('[role=dialog] img[data-image-viewer-picture], dialog[data-genui-review][open]')");
 	assert.ok(await b.evaluate(`!!document.querySelector('[data-genui-picture] [data-image-viewer-picture]')`), "Expand opens Pi's native picture preview");
 	assert.ok(await b.evaluate(`!document.querySelector('[data-genui-review] [data-review-action=attach]')`), "Expand is view-only even with a writable draft");
-	await b.click('[data-genui-picture] [data-open-file]');
-	await wait(`document.querySelector('[data-files-picture-open]')`);
+	assert.equal(await b.evaluate(`!!document.querySelector('[data-genui-picture] [data-open-file]')`), false, "No Files shortcut");
+	await b.escape();
+	await wait("!document.querySelector('[data-genui-picture]')");
 	await t.open(targetPath([pi, session], { kind: "workspace", workspace: session }));
 	await wait(figure("Silent video"));
 	async function showVideo() {
@@ -175,7 +177,8 @@ try {
 	await b.evaluate(`${movie}.muted=true; void ${movie}.play()`);
 	await wait(`${movie}.currentTime > 0.1`);
 	await b.evaluate(`${movie}.pause()`);
-	await reviewMedia({ b, folder, image, png, picture, movie, video, wait, showVideo });
+	assert.ok(await b.evaluate(`!${movie}.closest("figure").querySelector("button")`), "The video has only native playback controls");
+	await checkPicture({ b, folder, image, png, picture, wait });
 	await b.size({ ...PHONE, width: 320, height: 640 });
 	for (const label of ["Outside scope", "Link outside scope"]) {
 		const blocked = figure(label);
@@ -186,11 +189,11 @@ try {
 	const card = `document.querySelector('dialog[aria-label="Keep a standalone decision"]')`;
 	await wait(`${card}?.innerText.includes('Send reply')`);
 	assert.ok(await b.evaluate(`!${card}.querySelector('[aria-label="Round summary"]')`));
-	assert.ok(!(await b.text("body")).includes("Received marked copies."));
+	assert.ok(!(await b.text("body")).includes("Received the reply."));
 	await b.click("[data-composer-send]");
-	await wait("document.body.innerText.includes('Received marked copies.')");
+	await wait("document.body.innerText.includes('Received the reply.')");
 	const sent = await b.text("body");
-	assert.ok(sent.includes("Keep the title.") && sent.split("marked-frame-").length >= 3);
+	assert.ok(sent.includes("Keep the title. Move this left."));
 	await b.click("[data-coding-add]");
 	await b.click('[data-coding-add-item$="gallery"]');
 	const picker = '[aria-label="Example"]';
@@ -211,7 +214,7 @@ try {
 	await b.screenshot("dist/gallery-sidebar.png");
 	assert.deepEqual(b.errors, []);
 	console.log("Verified gallery search, dismissal and selection in the Pi session side pane.");
-	console.log("Verified phone image, Pi file viewer, silent video playback without autoplay, upload scope, symlink refusal, and independent decision.");
+	console.log("Verified phone image, silent video playback without autoplay, upload scope, symlink refusal, and independent decision.");
 } finally {
 	await t?.close(context);
 	await rm(root, { recursive: true, force: true });

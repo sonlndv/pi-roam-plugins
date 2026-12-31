@@ -1,12 +1,12 @@
 import { AppsIcon, ImageIcon, ViewColumn2Icon } from "@earendil-works/pi-roam/v1/web";
 import { Button, ImageViewer, type ImageViewerItem } from "@earendil-works/elanor-react";
 import { useLayoutEffect, useRef, useState } from "react";
-import type { Slot } from "./media-answer.tsx";
+import type { GalleryEntry } from "./media-answer.tsx";
 import type { DisplayIntent } from "./media-display.ts";
 import { GallerySlide, MediaView, PicturePreview, type PictureRequest, type GalleryPicture } from "./media-view.tsx";
 import styles from "./media.module.css";
 
-export function MediaGallery({ slots, intent }: { slots: readonly Slot[]; intent?: DisplayIntent }) {
+export function MediaGallery({ slots, intent }: { slots: readonly GalleryEntry[]; intent?: DisplayIntent }) {
 	const [active, setActive] = useState(0);
 	const [layout, setLayout] = useState<"carousel" | "grid">();
 	const [wide, setWide] = useState(false);
@@ -21,7 +21,8 @@ export function MediaGallery({ slots, intent }: { slots: readonly Slot[]; intent
 		item: GalleryPicture | "loading" | "failed";
 	}>();
 	const returnFocus = useRef(false);
-	const pair = slots.length === 2;
+	const mixed = slots.some(({ spec }) => spec.kind === "video");
+	const pair = !mixed && slots.length === 2;
 	const canCompare = pair && wide;
 	const mode = !intent ? "captions" : layout === "carousel" ? layout : canCompare ? "compare" : layout ?? "carousel";
 	const overviewLabel = canCompare ? "Compare" : "Grid";
@@ -87,19 +88,24 @@ export function MediaGallery({ slots, intent }: { slots: readonly Slot[]; intent
 	function move(step: number) {
 		const next = active + step;
 		if (next < 0 || next >= slots.length) return;
-		if (grid.current?.contains(document.activeElement)) carouselButton.current?.focus({ preventScroll: true });
+		if (grid.current?.contains(document.activeElement)) {
+			const control = carouselButton.current ?? navigation.current?.querySelector("button");
+			control?.focus({ preventScroll: true });
+		}
 		setActive(next);
 	}
 
-	return <div ref={gallery} className={styles.gallery} data-media-gallery={mode} role="group" aria-label="Image gallery">
-		{intent && <div className={styles.galleryBar}><div className={styles.galleryControls}>
+	return <div ref={gallery} className={styles.gallery} data-media-gallery={mode} data-mixed={mixed || undefined}
+		role="group" aria-label={mixed ? "Media gallery" : "Image gallery"}>
+		{intent && <div className={styles.galleryBar}>
+		{!mixed && <div className={styles.galleryControls}>
 			<Button ref={carouselButton} type="button" hierarchy="tertiary" aria-pressed={mode === "carousel"}
 				aria-label="Carousel" title="Carousel" onClick={() => setLayout("carousel")}><ImageIcon /></Button>
 			<Button type="button" hierarchy="tertiary" aria-pressed={mode !== "carousel"}
 				aria-label={overviewLabel} title={overviewLabel} onClick={() => setLayout(canCompare ? undefined : "grid")}>
 				{canCompare ? <ViewColumn2Icon /> : <AppsIcon />}
 			</Button>
-		</div>
+		</div>}
 		{browsing && <div ref={navigation} className={styles.galleryControls} onKeyDown={event => {
 			if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing) return;
 			const step = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
@@ -108,10 +114,10 @@ export function MediaGallery({ slots, intent }: { slots: readonly Slot[]; intent
 			event.stopPropagation();
 			move(step);
 		}}>
-			<Button type="button" hierarchy="tertiary" aria-label="Previous image" aria-disabled={active === 0}
+			<Button type="button" hierarchy="tertiary" aria-label={mixed ? "Previous slide" : "Previous image"} aria-disabled={active === 0}
 				onClick={() => move(-1)}>‹</Button>
 			<span role="status">{active + 1} of {slots.length}</span>
-			<Button type="button" hierarchy="tertiary" aria-label="Next image" aria-disabled={active === slots.length - 1}
+			<Button type="button" hierarchy="tertiary" aria-label={mixed ? "Next slide" : "Next image"} aria-disabled={active === slots.length - 1}
 				onClick={() => move(1)}>›</Button>
 		</div>}
 		</div>}
@@ -121,18 +127,18 @@ export function MediaGallery({ slots, intent }: { slots: readonly Slot[]; intent
 			const index = Math.round(Math.abs(viewport.scrollLeft) / viewport.clientWidth);
 			if (index !== active) move(index - active);
 		}}>
-			{slots.map((slot, index) => {
+			{slots.map(({ slot, spec }, index) => {
 				const shown = mode !== "carousel" || index === active;
 				return <div key={slot.block} className={styles.galleryItem} inert={!shown}
 					onFocusCapture={() => setActive(index)} onClickCapture={() => setActive(index)}>
-					<GallerySlide.Provider value={{ active: index === active, expand: () => expand(index), request: index === active ? preview?.request : undefined }}>
-						<MediaView source={slot.source} snippet={slot.snippet} intent={shown || visited.has(index) ? intent : undefined} />
+					<GallerySlide.Provider value={{ active: index === active, expand: mixed ? undefined : () => expand(index),
+						request: index === active ? preview?.request : undefined }}>
+						<MediaView spec={spec} snippet={slot.snippet} intent={shown || visited.has(index) ? intent : undefined} />
 					</GallerySlide.Provider>
 				</div>;
 			})}
 		</div>
 		{preview && intent && <PicturePreview handle={viewer}
-			openFile={typeof preview.item === "object" ? preview.item.open : undefined}
 			gallery={{ index: active, count: slots.length, item: preview.item, step: expand, close: () => setPreview(undefined) }} />}
 	</div>;
 }
