@@ -5,7 +5,7 @@ import { AgentConversation } from "@earendil-works/pi-roam/v1/sessions";
 import { deliver } from "../v2/round.ts";
 import { PrivateState } from "../v2/storage.ts";
 import { startCard } from "./native-interaction.mjs";
-import { answer, rates } from "./review-contributions.mjs";
+import { answer, plan, rates, study } from "./review-contributions.mjs";
 
 const monitor = "Monitor file · read only";
 const press = (b, section, name) => b.evaluate(
@@ -54,8 +54,60 @@ function withRecord(client, addr, kind, run) {
 			assert.ok(revision);
 			value = next;
 		}
-		return run(value, commit, request => withTicks(conversation, "send").submit(request, ctx));
+		return run(value, commit, request => withTicks(conversation, "send").submit(request, ctx), revision);
 	}, context);
+}
+
+export async function quietTyping(args) {
+	const { wait, client } = args;
+	const { steps } = plan;
+	const { findings } = study;
+	const review = await startCard(args, { kind: "plan", title: "Plan", steps }, { kind: "research", title: "Study", findings });
+	const read = () => withRecord(client, review.addr, "mixed", (value, _commit, _submit, revision) => ({ value, revision }));
+	const labelled = label => `[...${review.panel}.querySelectorAll('label')].find(el=>el.textContent.trim()===${JSON.stringify(label)})?.querySelector('textarea')`;
+
+	async function type(card, field, text) {
+		await wait(`${card.panel} && ${card.synced} && ${field}`);
+		const result = await card.b.evaluate(`(() => {
+			const panel = ${card.panel}, input = ${field};
+			input.focus();
+			input.select();
+			for (const char of ${JSON.stringify(text)}) {
+				document.execCommand("insertText", false, char);
+				if (panel.innerText.includes("Saving…")) return "Saving…";
+			}
+			return panel.hasAttribute("data-draft-unsynced") ? input.value : "Not pending";
+		})()`);
+		assert.equal(result, text, `Quiet typing in ${field}`);
+	}
+
+	await type(review, labelled("Description for S1"), "Edit");
+	await wait(review.synced);
+	const { value, revision } = await read();
+	assert.equal(revision, 1, "One private write for the entire edit");
+	assert.equal(JSON.parse(value).fields["0:plan.edit.S1"], "Edit");
+	for (const label of ["Note on S1", "Overall note", "Follow-up question for F1"]) {
+		await type(review, labelled(label), "Check");
+		await review.b.evaluate("document.activeElement.blur()");
+	}
+	await wait(review.synced);
+	assert.equal((await read()).revision, 4);
+	assert.deepEqual(await review.replies(), []);
+
+	const card = await startCard(args, source, answer);
+	await type(card, `${card.panel}.querySelector('[aria-label="Quantity (lessons)"]')`, "42");
+	await wait(`${card.panel}.innerText.includes('$1,050')`);
+	await card.click("Include Bay");
+	await card.click("Add note on Bay");
+	await type(card, `${card.panel}.querySelector('[aria-label="Note on Bay"]')`, "Confirm");
+	await type(card, `${card.panel}.querySelector('[aria-label="Ask Pi"]')`, "Latest?");
+	await card.click("Send reply");
+	await wait(`${card.panel}?.innerText.includes('Submitted to Pi')`);
+	const replies = await card.replies();
+	assert.equal(replies.length, 1);
+	assert.match(replies[0], /Note: Confirm/);
+	assert.match(replies[0], /Latest\?/);
+	console.log("Verified quiet draft typing, one write per edit and immediate Send with the latest text.");
 }
 
 export async function monitoring(args) {

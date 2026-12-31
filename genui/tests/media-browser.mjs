@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { reviewMedia } from "./markup-browser.mjs";
 import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
@@ -12,7 +13,7 @@ import { BROWSER_SKIP, PHONE, TEST_MODEL_PROVIDER, ids, openPage, owner, targetP
 if (BROWSER_SKIP) throw new Error(BROWSER_SKIP);
 const root = await mkdtemp(join(tmpdir(), "genui-media-"));
 const plugin = join(root, "plugin");
-const png = await readFile("tests/fixtures/picture-preview.png");
+const png = await readFile("tests/fixtures/markup-mock.png");
 const caption = "Hình minh họa chi tiết tiếng Việt. ".repeat(6) + "DữLiệu".repeat(32);
 const fence = (path, label, kind = "image", caption) => "```genui-media\n" + JSON.stringify({ path, label, kind, caption }) + "\n```";
 let t;
@@ -51,7 +52,7 @@ try {
 		"An inline silent video follows.", fence(video, "Silent video", "video"),
 		fence(elsewhere, "Outside scope"), fence(symlinkOut, "Link outside scope"),
 		"```genui\n" + JSON.stringify({ kind: "decision", title: "Keep a standalone decision", questions: [{ id: "Q1", prompt: "Ready?", options: [{ label: "Yes" }, { label: "No" }] }] }) + "\n```",
-	].join("\n\n")] }, context);
+	].join("\n\n"), "Received marked copies."] }, context);
 	const agent = await server.host.root(async ctx => {
 		const gives = await ctx.get(Gives, { workspace: session, callerKey: callerKeyOf(by) });
 		return Object.entries(await until(gives.answers, list => Object.values(list).some(row => row.kind === AgentKind.name), ctx)).find(([, row]) => row.kind === AgentKind.name)[0];
@@ -131,32 +132,38 @@ try {
 	assert.ok(await b.evaluate(`(() => { const f = ${figure(caption)}; return f.scrollWidth <= f.clientWidth + 1 && f.clientWidth <= innerWidth; })()`));
 	await b.evaluate(`${picture}.scrollIntoView({block:'center'})`);
 	await b.screenshot("dist/inline-picture-phone.png");
-	await b.click('button[aria-label="Open Test image in file viewer"]');
+	await b.evaluate(`${picture}.closest('button').click()`);
+	await wait("document.querySelector('[role=dialog] img[data-image-viewer-picture], dialog[data-genui-review][open]')");
+	assert.ok(await b.evaluate(`!!document.querySelector('[data-genui-picture] [data-image-viewer-picture]')`), "Expand opens Pi's native picture preview");
+	assert.ok(await b.evaluate(`!document.querySelector('[data-genui-review] [data-review-action=attach]')`), "Expand is view-only even with a writable draft");
+	await b.click('[data-genui-picture] [data-open-file]');
 	await wait(`document.querySelector('[data-files-picture-open]')`);
 	await t.open(targetPath([pi, session], { kind: "workspace", workspace: session }));
 	await wait(figure("Silent video"));
-	// The first transcript layout can pin away repeated programmatic scrolls.
-	let wheel, previous;
-	await wait("Visible and decoded inline video", async () => {
-		const state = await b.evaluate(`(() => {
-			const target = ${figure("Silent video")};
-			const scroll = target?.closest('[data-transcript-scroller]');
-			if (!scroll) return false;
-			const view = scroll.getBoundingClientRect(), box = target.getBoundingClientRect();
-			const top = Math.max(0, view.top), bottom = Math.min(innerHeight, view.bottom);
-			const x = view.left + view.width / 2, y = (top + bottom) / 2;
-			if (bottom <= top || !scroll.contains(document.elementFromPoint(x, y))) return false;
-			if (box.bottom > top && box.top < bottom) return target.contains(${movie}) && ${movie}.videoWidth > 0;
-			return { x, y, deltaY: box.top + box.height / 2 - y };
-		})()`);
-		if (state === true) return true;
-		if (state && !wheel && JSON.stringify(state) === JSON.stringify(previous)) {
-			await b.call("Input.dispatchMouseEvent", { type: "mouseWheel", deltaX: 0, ...state });
-			wheel = true;
-		}
-		previous = state;
-		return false;
-	});
+	async function showVideo() {
+		let wheel, previous;
+		await wait("Visible and decoded inline video", async () => {
+			const state = await b.evaluate(`(() => {
+				const target = ${figure("Silent video")};
+				const scroll = target?.closest('[data-transcript-scroller]');
+				if (!scroll) return false;
+				const view = scroll.getBoundingClientRect(), box = target.getBoundingClientRect();
+				const top = Math.max(0, view.top), bottom = Math.min(innerHeight, view.bottom);
+				const x = view.left + view.width / 2, y = (top + bottom) / 2;
+				if (bottom <= top || !scroll.contains(document.elementFromPoint(x, y))) return false;
+				if (box.bottom > top && box.top < bottom) return target.contains(${movie}) && ${movie}.videoWidth > 0;
+				return { x, y, deltaY: box.top + box.height / 2 - y };
+			})()`);
+			if (state === true) return true;
+			if (state && !wheel && JSON.stringify(state) === JSON.stringify(previous)) {
+				await b.call("Input.dispatchMouseEvent", { type: "mouseWheel", deltaX: 0, ...state });
+				wheel = true;
+			}
+			previous = state;
+			return false;
+		});
+	}
+	await showVideo();
 	assert.ok(await b.evaluate(`${movie}.controls && ${movie}.playsInline && !${movie}.autoplay && ${movie}.paused && ${movie}.currentTime === 0`));
 	await b.evaluate(`${movie}.scrollIntoView({block:'center'})`);
 	assert.ok(await b.evaluate(`(() => {
@@ -168,16 +175,22 @@ try {
 	await b.evaluate(`${movie}.muted=true; void ${movie}.play()`);
 	await wait(`${movie}.currentTime > 0.1`);
 	await b.evaluate(`${movie}.pause()`);
+	await reviewMedia({ b, folder, image, png, picture, movie, video, wait, showVideo });
+	await b.size({ ...PHONE, width: 320, height: 640 });
 	for (const label of ["Outside scope", "Link outside scope"]) {
 		const blocked = figure(label);
-		await b.evaluate(`${blocked}.scrollIntoView({block:'center'})`);
-		await wait(`${blocked}.innerText.includes('Inline preview unavailable.')`);
+		await wait(`(${blocked}.scrollIntoView({block:'center'}), ${blocked}.innerText.includes('Inline preview unavailable.'))`);
 		assert.ok(await b.evaluate(`!${blocked}.querySelector('img, video') && !${blocked}.innerText.includes('file viewer')`));
 		assert.match(await b.evaluate(`${blocked}.querySelector('[role=status]').innerText`), /access/i);
 	}
 	const card = `document.querySelector('dialog[aria-label="Keep a standalone decision"]')`;
 	await wait(`${card}?.innerText.includes('Send reply')`);
 	assert.ok(await b.evaluate(`!${card}.querySelector('[aria-label="Round summary"]')`));
+	assert.ok(!(await b.text("body")).includes("Received marked copies."));
+	await b.click("[data-composer-send]");
+	await wait("document.body.innerText.includes('Received marked copies.')");
+	const sent = await b.text("body");
+	assert.ok(sent.includes("Keep the title.") && sent.split("marked-frame-").length >= 3);
 	await b.click("[data-coding-add]");
 	await b.click('[data-coding-add-item$="gallery"]');
 	const picker = '[aria-label="Example"]';

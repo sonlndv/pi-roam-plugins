@@ -13,6 +13,9 @@ import { InlineDisplaySettings } from "./media-display-controls.tsx";
 import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { maxMediaPerAnswer } from "./media.ts";
+import { Composer } from "@earendil-works/elanor-react";
+import type { MentionChip } from "@earendil-works/pi-roam/v1/web/mentions";
+import { ReviewDrafts, type Draft } from "./image-review.tsx";
 import { MediaAnswer, removeMediaMount } from "./media-answer.tsx";
 import { MediaAccess, MediaAccessPart } from "./media-access.tsx";
 import { Card } from "./card.tsx";
@@ -34,6 +37,7 @@ type Slot = {
 	mount: HTMLElement;
 	source: string;
 	block: number;
+	rootIndex?: number;
 	native: boolean;
 	media?: boolean;
 	interactiveCount: number;
@@ -100,11 +104,11 @@ function Cards({
 		const sources = Array.from(snippets, (snippet) => snippet.querySelector("pre code")?.textContent ?? null);
 		for (const { index, block } of matches(blocks, sources)) {
 			const snippet = snippets[index];
-			const { source, native, media } = blocks[block];
+			const { source, native, media, rootIndex } = blocks[block];
 			if (media && ++mediaCount > maxMediaPerAnswer) continue;
 			const mount = document.createElement("div");
 			snippet.after(mount);
-			mounted.push({ snippet, mount, source, native, media, block, interactiveCount });
+			mounted.push({ snippet, mount, source, native, media, block, interactiveCount, ...(rootIndex === undefined ? {} : { rootIndex }) });
 		}
 		setSlots(mounted);
 		return () => {
@@ -156,21 +160,29 @@ export default defineFacet((_host, self) => {
 		component: () => <InlineDisplaySettings surface="preferences" />,
 	});
 	const composers = new Set<ComposerButtonProps>();
+	const drafts = new Map<ComposerButtonProps, Draft>();
 	function Target(props: ComposerButtonProps) {
+		const actions = Composer.useActions<MentionChip>();
+		const anchor = useRef<HTMLSpanElement>(null);
 		useLayoutEffect(() => {
+			const element = anchor.current?.closest<HTMLElement>("[data-composer]");
 			composers.add(props);
+			if (element) drafts.set(props, { element, actions });
 			return () => {
 				composers.delete(props);
+				drafts.delete(props);
 			};
-		}, [props]);
-		return null;
+		}, [props, actions]);
+		return <span hidden ref={anchor} />;
 	}
 	function Foot(props: AnswerFootProps) {
 		const { answer, BuiltIn } = props;
 		return (
 			<>
 				{/(?:`{3,}|~{3,})\s*(?:ui|genui(?:-media)?)\s*$/m.test(answer.markdown) && (
-					<Cards key={answer.key} markdown={answer.markdown} answerKey={answer.key} composers={composers} />
+					<ReviewDrafts value={drafts}>
+						<Cards key={answer.key} markdown={answer.markdown} answerKey={answer.key} composers={composers} />
+					</ReviewDrafts>
 				)}
 				<BuiltIn {...props} />
 			</>

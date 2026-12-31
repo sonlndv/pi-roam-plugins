@@ -63,7 +63,7 @@ export async function connectedReply({ b, wait, scoped, typeNote, entries }) {
 		input.focus(); input.select(); document.execCommand('insertText',false,'60');
 	})()`);
 	await wait(
-		`${comparison}?.includes('$1,500') && ${comparison}?.includes('$1,200') && !${panel}.innerText.includes('Saving…')`,
+		`${comparison}?.includes('$1,500') && ${comparison}?.includes('$1,200') && !${panel}.hasAttribute('data-draft-unsynced')`,
 	);
 	assert.equal(await b.evaluate(preview), expected);
 	await b.reload();

@@ -18,11 +18,11 @@ function Toggle({ label, checked, set }: { label: string; checked: boolean; set:
 	);
 }
 
-function Note({ label, value, set }: { label: string; value: string; set: (text: string) => void }) {
+function Note({ label, value, set, flush }: { label: string; value: string; set: (text: string) => void; flush?: () => void }) {
 	return (
 		<label className={styles.field}>
 			{label}
-			<TextArea rows={2} maxLength={2000} value={value} onValueChange={set} />
+			<TextArea rows={2} maxLength={2000} value={value} onValueChange={set} onBlur={flush} />
 		</label>
 	);
 }
@@ -40,7 +40,7 @@ function Proposal({ step, prefix }: { step: Step; prefix: string }) {
 	);
 }
 
-export function PlanEditor({ spec, fields = {}, change }: EditorProps<Plan> | { spec: Plan; fields?: never; change?: never }) {
+export function PlanEditor({ spec, fields = {}, change, flush }: EditorProps<Plan> | { spec: Plan; fields?: never; change?: never; flush?: never }) {
 	const rows = planRows(spec, fields);
 	const removed = spec.previous?.filter((old) => !rows.some((row) => row.step.id === old.id));
 	const unchanged = rows.filter((row) => row.status === "Unchanged");
@@ -51,13 +51,13 @@ export function PlanEditor({ spec, fields = {}, change }: EditorProps<Plan> | { 
 		if (!change) return step.detail && <div className={styles.original}>{step.detail}</div>;
 		const { id } = step;
 		// Recheck this branch, not unrelated choices or comments.
-		const update = (key: string, value: string) => {
+		const update = (key: string, value: string, mode?: "typing") => {
 			const patch: Record<string, string> = { [key]: value };
 			for (const other of rows) {
 				if (other.checked && (other === row || other.affected.has(id)))
 					patch[`plan.checked.${other.step.id}`] = "no";
 			}
-			change(patch);
+			change(patch, mode);
 		};
 		return (
 			<>
@@ -70,7 +70,8 @@ export function PlanEditor({ spec, fields = {}, change }: EditorProps<Plan> | { 
 				<Note
 					label={`Description for ${id}`}
 					value={description}
-					set={(value) => update(`plan.edit.${id}`, value)}
+					set={(value) => update(`plan.edit.${id}`, value, "typing")}
+					flush={flush}
 				/>
 				{edited && !include && <div>Excluded step: this description edit stays in your draft.</div>}
 				{conflict && <div className={styles.warning}>{conflict}</div>}
@@ -81,7 +82,12 @@ export function PlanEditor({ spec, fields = {}, change }: EditorProps<Plan> | { 
 						set={(yes) => change({ [`plan.checked.${id}`]: yes ? "yes" : "no" })}
 					/>
 				)}
-				<Note label={`Note on ${id}`} value={note} set={(value) => change({ [`plan.note.${id}`]: value })} />
+				<Note
+					label={`Note on ${id}`}
+					value={note}
+					set={(value) => change({ [`plan.note.${id}`]: value }, "typing")}
+					flush={flush}
+				/>
 			</>
 		);
 	}
@@ -138,7 +144,14 @@ export function PlanEditor({ spec, fields = {}, change }: EditorProps<Plan> | { 
 					))}
 				</details>
 			)}
-			{change && <Note label="Overall note" value={fields["plan.note"] ?? ""} set={(value) => change({ "plan.note": value })} />}
+			{change && (
+				<Note
+					label="Overall note"
+					value={fields["plan.note"] ?? ""}
+					set={(value) => change({ "plan.note": value }, "typing")}
+					flush={flush}
+				/>
+			)}
 		</div>
 	);
 }
@@ -179,7 +192,7 @@ export function Evidence({ finding }: { finding: Finding }) {
 	);
 }
 
-export function ResearchEditor({ spec, fields, change }: EditorProps<Research>) {
+export function ResearchEditor({ spec, fields, change, flush }: EditorProps<Research>) {
 	const comparison = spec.findings.filter(({ id }) => fields[`research.compare.${id}`] === "yes");
 	function toggle(id: string, action: string, label: string) {
 		const key = `research.${action}.${id}`;
@@ -204,7 +217,8 @@ export function ResearchEditor({ spec, fields, change }: EditorProps<Research>) 
 					<Note
 						label={`Follow-up question for ${finding.id}`}
 						value={fields[`research.question.${finding.id}`] ?? ""}
-						set={(value) => change({ [`research.question.${finding.id}`]: value })}
+						set={(value) => change({ [`research.question.${finding.id}`]: value }, "typing")}
+						flush={flush}
 					/>
 				</section>
 			))}

@@ -22,6 +22,7 @@ import { connectedReply, lessons } from "./connected-reply.mjs";
 import { compactRound, followup, review } from "./compact-round.mjs";
 // These cases each create their own session and can run without the earlier flows.
 const isolated = new Map([
+	["quiet-typing", async () => (await import("./analysis-browser.mjs")).quietTyping],
 	["long-answers", async () => (await import("./long-answers.mjs")).longAnswers],
 	["device-workflow", async () => (await import("./device-workflow.mjs")).deviceWorkflow],
 	["inspection", async () => (await import("./native-interaction.mjs")).inspection],
@@ -302,6 +303,7 @@ try {
 		await (await import("./responsive-evidence.mjs")).responsiveEvidence({ t, pi, client, wait, typeNote, scoped });
 		await (await isolated.get("device-workflow")())({ t, pi, client, wait });
 		await (await isolated.get("inspection")())({ t, pi, client, wait, scoped });
+		await (await isolated.get("quiet-typing")())({ t, pi, client, wait, scoped });
 		await (await isolated.get("monitoring")())({ t, pi, client, wait, scoped });
 		await (await isolated.get("monitoring-conflict")())({ t, pi, client, wait, scoped });
 		await (await isolated.get("failed-reservation")())({ t, pi, client, wait, scoped });

@@ -1,6 +1,6 @@
 {
   "name": "son-genui",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,7 +8,7 @@
     "test": "npm run build && npm run test:built",
     "test:built": "vitest run",
     "test:browser": "npm run build && npm run test:browser:built",
-    "test:browser:built": "node tests/legacy-browser.mjs && node tests/pi-browser.mjs && node tests/media-permission-browser.mjs && node tests/media-display-browser.mjs",
+    "test:browser:built": "node tests/legacy-browser.mjs && node tests/pi-browser.mjs && node tests/media-permission-browser.mjs && node tests/media-display-browser.mjs && node tests/media-gallery-browser.mjs",
     "check": "npm run build && npm run check:built",
     "check:built": "tsc --noEmit && pi-roam plugin check .",
     "verify": "npm run build && npm run check:built && npm run test:built && npm run test:browser:built"

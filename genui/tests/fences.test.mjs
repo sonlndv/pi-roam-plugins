@@ -45,6 +45,35 @@ test("duplicate answer owners cannot alias the same private draft even with dist
 	}
 });
 
+test("root code positions preserve Markdown boundaries and distinct occurrences", () => {
+	const source = '{"kind":"image","path":"/fixture/image.png","label":"Illustration"}';
+	const image = code("genui-media", source);
+	const blocks = fences([
+		image,
+		image,
+		"Prose between images.",
+		"## Heading",
+		image.replace(/^/gm, "> "),
+		"- Item\n\n" + image.replace(/^/gm, "  "),
+		code("mermaid", "flowchart TD"),
+		image,
+		code("json", source),
+		"```genui-media\n" + source,
+	].join("\n\n"));
+	expect(blocks.map(block => [block.source, block.rootIndex])).toEqual([
+		[source, 0],
+		[source, 1],
+		[source, undefined],
+		[source, undefined],
+		["flowchart TD", undefined],
+		[source, 7],
+		[source, 8],
+		[source, 9],
+	]);
+	for (const block of blocks.slice(2, 5)) expect(block).not.toHaveProperty("rootIndex");
+	expect(blocks[7].media).toBeUndefined();
+});
+
 test("media matches its own closed fence and does not affect the decision count", () => {
 	const media = '{"kind":"image","path":"/fixture/image.png","label":"Illustration"}';
 	const decision = '{"kind":"decision"}';

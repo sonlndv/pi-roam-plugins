@@ -7,11 +7,12 @@ import { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { callerOfPrincipal, Gives, Things } from "@earendil-works/pi-roam/v1/server";
 import { MachineConnections, reachMachine, type MachineHost } from "@earendil-works/pi-roam/v1/server/environments";
-import { placeAccess, placeReachNow, reachablePath } from "@earendil-works/pi-roam/v1/server/files";
+import { inFolders, placeAccess, placeReachNow, reachablePath } from "@earendil-works/pi-roam/v1/server/files";
 import { requireInlineDisplay } from "./media-display-server.ts";
 import { mediaLocation, ownAgent } from "./media-location.ts";
 import { genui } from "./plugin.ts";
-import { MediaKind, MediaReference, ProjectMedia, RegisterProjectMedia, validMediaPath } from "./media.ts";
+import { visibleMediaPath } from "./media-permission-access.ts";
+import { MediaKind, MediaReference, ProjectMedia, RegisterOriginalMedia, RegisterProjectMedia, validMediaPath } from "./media.ts";
 
 const fields = {
 	workspace: SessionId, conversation: ConversationKey, id: MediaReference, machine: MachineId,
@@ -28,17 +29,17 @@ export const ProjectMediaStore = genui.local("project-media-store", {
 		remove: method(obj({ workspace: SessionId })),
 	},
 });
-const unavailable = () => forbidden("Project preview unavailable in this conversation.");
+const unavailable = () => forbidden("Media preview unavailable in this conversation.");
 
-function below(root: string, path: string) {
-	const parts = pathBelow(root, path);
-	return !!parts?.length && parts.every(part => !part.startsWith("."));
-}
 async function checked(at: MachineHost, root: string, path: string, kind: Static<typeof MediaKind>, ctx: Ctx) {
-	if (!validMediaPath(path, kind) || !below(root, path)) throw unavailable();
+	if (!validMediaPath(path, kind)) throw unavailable();
+	const parts = pathBelow(root, path);
+	if (parts === undefined) {
+		if (!visibleMediaPath(at, path)) throw unavailable();
+	} else if (!parts.length || parts.some(part => part.startsWith(".")) || pathBelow(root, at.home) !== undefined ||
+		pathBelow(at.uploads, path) !== undefined || inFolders(at.hidden, path)) throw unavailable();
 	const [folder, actual] = await Promise.all([at.env.canonicalPath(root, ctx), at.env.canonicalPath(path, ctx)]);
-	if (!folder.ok || !actual.ok || folder.value !== root || at.home === root || pathBelow(root, at.home)?.length ||
-		actual.value !== path || at.hidden.some(hidden => pathBelow(hidden, path) !== undefined)) throw unavailable();
+	if (!folder.ok || folder.value !== root || !actual.ok || actual.value !== path) throw unavailable();
 	const entry = await at.env.fileInfo(path, ctx);
 	if (!entry.ok || entry.value.kind !== "file") throw unavailable();
 	return path;
@@ -68,21 +69,24 @@ export function serveProjectMedia(host: FacetHost<PiRoamPrincipal>) {
 		};
 	});
 
-	host.serve(RegisterProjectMedia, ({ workspace }, principal, _admission, self) => {
-		const things = self.get(Things, {});
-		const connections = self.registry(MachineConnections);
-		const records = self.get(ProjectMediaStore, {});
-		return { async register({ conversation, cwd, path, id, kind }, ctx) {
-			const { machine, folder: root } = await mediaLocation({ workspace, conversation }, principal, ctx);
-			if (cwd !== root) throw unavailable();
-			const at = await reachMachine(things, connections.value, workspace, machine, ctx);
-			if (!at) throw unavailable();
-			await checked(at, root, path, kind, ctx);
-			return records.put({ workspace, conversation, machine, root, path, id, kind }, ctx);
-		} };
-	}, { admit: ({ workspace }, principal) => constant(
-		principal.kind === "worker" && principal.session === workspace ? allow({}) : deny("Project preview registration is for this session’s worker."),
-	) });
+	for (const contract of [RegisterProjectMedia, RegisterOriginalMedia]) {
+		host.serve(contract, ({ workspace }, principal, _admission, self) => {
+			const things = self.get(Things, {});
+			const connections = self.registry(MachineConnections);
+			const records = self.get(ProjectMediaStore, {});
+			return { async register({ conversation, cwd, path, id, kind }, ctx) {
+				const { machine, folder: root } = await mediaLocation({ workspace, conversation }, principal, ctx);
+				const expected = pathBelow(root, path) === undefined ? RegisterOriginalMedia : RegisterProjectMedia;
+				if (cwd !== root || contract !== expected) throw unavailable();
+				const at = await reachMachine(things, connections.value, workspace, machine, ctx);
+				if (!at) throw unavailable();
+				await checked(at, root, path, kind, ctx);
+				return records.put({ workspace, conversation, machine, root, path, id, kind }, ctx);
+			} };
+		}, { admit: ({ workspace }, principal) => constant(
+			principal.kind === "worker" && principal.session === workspace ? allow({}) : deny("Only this session’s worker can register media."),
+		) });
+	}
 	host.serve(ProjectMedia, ({ workspace, conversation, machine }, principal, _admission, self) => {
 		const things = self.get(Things, {});
 		const connections = self.registry(MachineConnections);
@@ -96,12 +100,13 @@ export function serveProjectMedia(host: FacetHost<PiRoamPrincipal>) {
 				entry.root !== chosen.folder || entry.kind !== kind) throw unavailable();
 			const at = await reachMachine(things, connections.value, workspace, machine, ctx);
 			const access = await placeReachNow(things, { workspace, machine }, callerOfPrincipal(principal), ctx);
-			if (!at || access.kind === "none") throw unavailable();
-			await checked(at, entry.root, entry.path, kind, ctx);
-			const path = await reachablePath(at, access, workspace, entry.path, ctx);
-			if (path !== entry.path) throw unavailable();
+			if (!at || access.kind === "none" || (access.kind === "read" && !inFolders(access.folders, entry.path))) throw unavailable();
+			try {
+				await checked(at, entry.root, entry.path, kind, ctx);
+				if (await reachablePath(at, access, workspace, entry.path, ctx) !== entry.path) throw unavailable();
+			} catch { throw unavailable(); }
 			await requireInlineDisplay(ctx, display);
-			return path;
+			return entry.path;
 		} };
 	}, { admit: (params, principal, self) => {
 		const caller = callerOfPrincipal(principal);

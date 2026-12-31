@@ -55,12 +55,14 @@ export const InlineUploads = genui.remote("inline-uploads", {
 
 // Only the originating session's worker may register a reference. A reference
 // preserves the original path; it is not a transfer URL or bearer capability.
-export const RegisterProjectMedia = genui.remote("register-project-media", {
+const registration = {
 	version: 1, params: { workspace: SessionId }, hostAddress: () => Server(), admission: obj({}), state: {},
 	methods: { register: method(obj({
 		conversation: ConversationKey, id: MediaReference, cwd: TypedPath, path: TypedPath, kind: MediaKind,
 	}), MediaReference) },
-});
+};
+export const RegisterProjectMedia = genui.remote("register-project-media", registration);
+export const RegisterOriginalMedia = genui.remote("register-original-media", registration);
 
 export const ProjectMedia = genui.remote("project-media", {
 	version: 2,

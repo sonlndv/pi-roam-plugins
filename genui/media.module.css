@@ -1,3 +1,110 @@
+.pictureStatus {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	color: white;
+	pointer-events: none;
+}
+.gallery {
+	display: grid;
+	gap: var(--semantic-dimension-space-gap-small);
+	inline-size: 100%;
+	min-inline-size: 0;
+	margin: var(--semantic-dimension-space-gap-medium) 0;
+}
+.galleryBar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+.galleryControls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	font: var(--semantic-typography-ui-secondary);
+}
+.galleryControls button, .galleryItem .pictureButton, .galleryItem .actions button {
+	min-inline-size: 44px;
+	min-block-size: 44px;
+}
+.galleryControls:has(button[aria-pressed]) {
+	gap: 0;
+	border-radius: var(--semantic-dimension-radius-large);
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+.galleryControls button[aria-pressed] {
+	padding: 0;
+	border-radius: var(--semantic-dimension-radius-large);
+	color: var(--semantic-color-text-secondary);
+}
+.galleryControls button[aria-pressed="true"] {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+	color: var(--semantic-color-text-primary);
+}
+.galleryControls span[role="status"] { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.galleryControls button[aria-disabled="true"] { opacity: .55; cursor: default; }
+.galleryControls button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.galleryGrid {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--semantic-dimension-space-gap-medium);
+}
+.galleryItem { min-inline-size: 0; }
+.galleryItem > .preview { margin: 0; }
+.gallery:is([data-media-gallery="compare"], [data-media-gallery="grid"]) .galleryGrid {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--semantic-dimension-space-gap-x-small);
+	border-radius: var(--semantic-dimension-radius-large);
+	overflow: clip;
+
+	.galleryItem { display: grid; }
+	.galleryItem:nth-child(3):last-child { grid-column: 1 / -1; }
+	.preview:has(> .pictureButton):not(:has(> .loading)) {
+		gap: 0;
+		justify-items: stretch;
+		grid-template-rows: 1fr auto;
+		background: var(--semantic-color-background-fill-ghost-neutral-hover);
+
+		figcaption {
+			order: 1;
+			padding: var(--semantic-dimension-space-gap-x-small) var(--semantic-dimension-space-gap-small);
+		}
+	}
+	.pictureButton, .pictureButton img {
+		inline-size: 100%;
+		border-radius: 0;
+	}
+	:focus-visible { outline-offset: -3px; }
+}
+.gallery[data-media-gallery="carousel"] .galleryGrid {
+	display: flex;
+	gap: 0;
+	overflow-x: auto;
+	scroll-snap-type: x mandatory;
+	overscroll-behavior-inline: contain;
+	scrollbar-width: none;
+}
+.gallery[data-media-gallery="carousel"] .galleryItem {
+	flex: 0 0 100%;
+	scroll-snap-align: start;
+	scroll-snap-stop: always;
+}
+.galleryControls button[aria-disabled] { font-size: 1.5rem; }
+.gallery[data-media-gallery="carousel"] .preview > :is(.loading, .pictureButton) {
+	--slot: clamp(44px, min(56.25cqi, 45vh), 24rem);
+	block-size: var(--slot);
+	min-block-size: 0;
+}
+.gallery[data-media-gallery="carousel"] .pictureButton {
+	display: grid;
+	place-items: center;
+	inline-size: 100%;
+}
+.gallery[data-media-gallery="carousel"] .pictureButton img { max-block-size: var(--slot); }
 .preview {
 	container-type: inline-size;
 	display: grid;
@@ -53,17 +160,19 @@
 	cursor: pointer;
 }
 @container (inline-size < 28rem) {
-	.preview[data-genui-media="image"] > :is(.loading, .pictureButton, img) {
-		--slot: min(44cqi, 25vh, 8rem);
-		min-block-size: 0;
-		block-size: var(--slot);
-		object-fit: scale-down;
+	.preview[data-genui-media="image"]:not(.galleryItem > *) {
+		> :is(.loading, .pictureButton, img) {
+			--slot: min(44cqi, 25vh, 8rem);
+			min-block-size: 0;
+			block-size: var(--slot);
+			object-fit: scale-down;
+		}
+		.pictureButton img {
+			max-block-size: var(--slot);
+			margin-inline: auto;
+		}
+		.pictureButton { min-inline-size: 44px; }
 	}
-	.pictureButton img {
-		max-block-size: var(--slot);
-		margin-inline: auto;
-	}
-	.pictureButton { min-inline-size: 44px; }
 	.preview[data-genui-media="video"] > :is(video, .loading:last-child) {
 		min-block-size: 0;
 		block-size: min(56.25cqi, 35vh);

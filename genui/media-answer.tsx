@@ -4,15 +4,16 @@ import { createPortal } from "react-dom";
 import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useConversationLocation } from "@earendil-works/pi-roam/v1/web/sessions";
 import { MediaAccessPart } from "./media-access.tsx";
+import { MediaGallery } from "./media-gallery.tsx";
 import { MediaView } from "./media-view.tsx";
-import { readMedia } from "./media.ts";
+import { readMedia, type PreviewSpec } from "./media.ts";
 import { InlineDisplayControls, ShowAnswerOnce } from "./media-display-controls.tsx";
 import type { DisplayIntent } from "./media-display.ts";
 import { useInlineDisplay } from "./media-display-watch.ts";
 import { sessionOf, type Target } from "./v2/target.ts";
 import styles from "./media.module.css";
 
-type Slot = { snippet: HTMLElement; mount: HTMLElement; block: number; source: string };
+export type Slot = { snippet: HTMLElement; mount: HTMLElement; block: number; source: string; rootIndex?: number };
 type Candidate = { visible: Set<HTMLElement>; prompt: HTMLDivElement | null };
 const elections = new WeakMap<HTMLElement, Election>();
 const mountElection = new WeakMap<HTMLElement, Election>();
@@ -170,17 +171,35 @@ function MountedAnswer({ slots, target }: { slots: readonly Slot[]; target: Targ
 	useLayoutEffect(() => {
 		if (!scope || scope !== once || !asking) showOnce(undefined);
 	}, [scope, once, asking]);
-	const { valid, known } = useMemo(() => {
-		const valid: Slot[] = [], known: Slot[] = [];
+	const { hosts, firstValid, known } = useMemo(() => {
+		const hosts: { slot: Slot; group?: readonly Slot[] }[] = [];
+		const known: Slot[] = [];
+		let firstValid: Slot | undefined;
+		let run: Slot[] = [];
+		const flush = () => {
+			if (!run.length) return;
+			const [slot] = run;
+			hosts.push(run.length > 1 ? { slot, group: run } : { slot });
+			known.push(slot);
+			run = [];
+		};
 		for (const slot of slots) {
-			try {
-				const spec = readMedia(slot.source);
-				valid.push(slot);
-				// A legacy private request does not identify an original. Do not ask globally on its behalf.
-				if (!("requestRef" in spec)) known.push(slot);
-			} catch { /* The individual view reports invalid input. */ }
+			let spec: PreviewSpec | undefined;
+			try { spec = readMedia(slot.source); } catch { spec = undefined; }
+			if (spec) firstValid ??= slot;
+			const original = spec && !("requestRef" in spec) ? spec : undefined;
+			if (original?.kind === "image" && slot.rootIndex !== undefined) {
+				const previous = run[run.length - 1]?.rootIndex;
+				if (previous !== undefined && slot.rootIndex !== previous + 1) flush();
+				run.push(slot);
+			} else {
+				flush();
+				hosts.push({ slot });
+				if (original) known.push(slot);
+			}
 		}
-		return { valid, known };
+		flush();
+		return { hosts, firstValid, known };
 	}, [slots]);
 	const { own, candidate } = usePrompt(known, asking && !oneView && known.length > 0);
 	const privateAsk = asking && !oneView && known.length === 0;
@@ -193,12 +212,13 @@ function MountedAnswer({ slots, target }: { slots: readonly Slot[]; target: Targ
 		returnFocus.current = !!candidate.prompt?.contains(document.activeElement) || !!status.current?.contains(document.activeElement);
 	};
 	const onceHere = () => { beforeChoice(); showOnce(scope); };
-	return <>{slots.map(slot => createPortal(<>
+	return <>{hosts.map(({ slot, group }) => createPortal(<>
 		{own === slot && <div ref={node => { candidate.prompt = node; }} tabIndex={-1} data-genui-display-prompt="">
 			<InlineDisplayControls display={display} surface="inline" beforeChange={beforeChoice} once={() => showOnce(scope)} />
 		</div>}
-		<MediaView source={slot.source} snippet={slot.snippet} intent={intent} />
-		{slot === valid[0] && <div ref={status} tabIndex={-1} className={styles.displayStatus} data-genui-display-status="">
+		{group ? <MediaGallery key={scope} slots={group} intent={intent} />
+			: <MediaView source={slot.source} snippet={slot.snippet} intent={intent} />}
+		{slot === firstValid && <div ref={status} tabIndex={-1} className={styles.displayStatus} data-genui-display-status="">
 			{policy?.mode === "blocked" || "message" in display || privateAsk ? <>
 				<span role="status">{policy?.mode === "blocked" ? "Inline pictures and videos are off for you."
 					: "message" in display ? display.message : "This preview isn’t available here."}</span>

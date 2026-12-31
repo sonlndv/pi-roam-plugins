@@ -242,6 +242,9 @@ try {
 	assert.equal(checks.size, 0, "Duration choice alone does not resolve originals");
 	await press(b, button("Allow for 15 minutes"));
 	await wait(b, `document.activeElement?.matches('[data-genui-display-status]') && document.activeElement.textContent.trim()==='Inline media is enabled.'`, "Allow returns focus to the exact stable status");
+	await wait(b, `${image("Desktop dark")}?.naturalWidth > 0`);
+	assert.equal(await b.evaluate(`!!${image("Desktop light")} || !!${image("Phone sidebar")}`), false, "Unvisited carousel images do not load");
+	await press(b, `document.querySelector('[data-media-gallery] button[aria-label="Grid"]')`);
 	for (const label of ["Desktop dark", "Desktop light", "Phone sidebar"]) {
 		const figure = `[...document.querySelectorAll('figure[data-genui-media]')].find(el=>el.querySelector('figcaption')?.textContent===${JSON.stringify(label)})`;
 		await show(b, figure, `${image(label)}?.naturalWidth > 0`);
@@ -279,13 +282,22 @@ try {
 	await late.call("Fetch.enable", { patterns: [{ resourceType: "Image" }] });
 	await press(late, button("Allow once"));
 	await wait(late, `${lateImage}?.src && !${lateImage}.complete`, "A spent one-time image response is held by Chromium");
+	const reviewing = await anotherPage(as, first.path);
+	await show(reviewing, "document.querySelector('figure[data-genui-media]')", `${image("Desktop dark")}?.naturalWidth > 0`);
+	await reviewing.evaluate(`${image("Desktop dark")}.closest("button").click()`);
+	const expanded = label => `document.querySelector('[data-genui-picture] [data-current] img[alt="${label}"]')?.naturalWidth > 0`;
+	await wait(reviewing, expanded("Desktop dark"));
+	await reviewing.click('[data-genui-picture] [aria-label="Next image"]');
+	await wait(reviewing, expanded("Desktop light"));
 	await press(other, button("Take back inline display"));
+	await wait(reviewing, `!document.querySelector('[data-genui-picture], [data-media-gallery] img')`, "Withdrawal closes an expanded preview");
 	await wait(b, `!${movie} && !oldVideo.isConnected && oldVideo.paused && !oldVideo.hasAttribute('src')`, "Withdrawal from a second sign-in stops Global video");
 	assert.ok(await b.evaluate(`document.body.innerText.includes('Inline pictures and videos are off for you.') && !!${button("Media access")}`));
 	await wait(late, `!${lateImage} && document.body.innerText.includes('off for you')`, "Global withdrawal removes a pending private image");
 	await late.call("Fetch.disable");
 	const prefs = `document.querySelector('[data-genui-inline-setting="preferences"]')`;
 	const prefsEnds = `Array.from(${prefs}.querySelectorAll('button')).find(e=>e.textContent.trim().startsWith('Ends'))`;
+	await wait(other, button("Change inline display"), "Preferences reflects withdrawal before retaining its focus target");
 	await other.evaluate(`window.changeTrigger=${button("Change inline display")}; void 0;`);
 	await press(other, "changeTrigger");
 	await wait(other, prefsEnds, "Change mounts the native duration editor");

@@ -3,9 +3,9 @@ import { type BlockNode, parse } from "@earendil-works/elanor-markdown/core";
 // Use the transcript's Markdown parser. Keep every code block in the index:
 // a JavaScript snippet can have exactly the same text as a later UI block.
 export function fences(markdown: string) {
-	const result: { source: string; native: boolean; interactive: boolean; media?: boolean }[] = [];
-	function visit(nodes: readonly BlockNode[]) {
-		for (const node of nodes) {
+	const result: { source: string; native: boolean; interactive: boolean; media?: boolean; rootIndex?: number }[] = [];
+	function visit(nodes: readonly BlockNode[], root = false) {
+		for (const [index, node] of nodes.entries()) {
 			if (node.type === "list") for (const item of node.children) visit(item.children);
 			if (node.type === "blockquote") visit(node.children);
 			if (node.type === "diagram") result.push({ source: node.source, native: false, interactive: false });
@@ -14,13 +14,14 @@ export function fences(markdown: string) {
 				result.push({
 					source: node.code,
 					native,
+					...(root ? { rootIndex: index } : {}),
 					...(node.language === "genui-media" && !node.open && node.code.trim() ? { media: true } : {}),
 					interactive: (native || node.language === "ui") && !node.open && !!node.code.trim(),
 				});
 			}
 		}
 	}
-	visit(parse(markdown));
+	visit(parse(markdown), true);
 	return result;
 }
 

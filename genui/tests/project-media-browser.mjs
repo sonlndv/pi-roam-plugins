@@ -11,6 +11,7 @@ import { Gives, OneThing, Things, makeWorkspace } from "@earendil-works/pi-roam/
 import { MachineConnections, reachMachine } from "@earendil-works/pi-roam/v1/server/environments";
 import { AgentConversation, AgentKind, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { BROWSER_SKIP, PHONE, TEST_MODEL_PROVIDER, callsAnswer, ids, openPage, owner, person, targetPath, testModelProvider } from "@earendil-works/pi-roam/v1/testing";
+import { InlineDisplay } from "../media-display.ts";
 import { ProjectMedia, RegisterProjectMedia } from "../media.ts";
 
 if (BROWSER_SKIP) throw new Error(BROWSER_SKIP);
@@ -63,6 +64,8 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 	await writeFile(image, png);
 	await writeFile(video, movie);
 	await writeFile(outside, png);
+	const outsideVideo = join(server.home, "outside.webm");
+	await writeFile(outsideVideo, movie);
 	await writeFile(note, "# Ordinary file link");
 	await writeFile(corrupt, "not a PNG");
 	await symlink(outside, escape);
@@ -82,6 +85,7 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 	const sessionImage = join(uploads, "12345678-upload.png");
 	const testInput = [
 		[image, "image", "Exact project PNG"], [video, "video", "Project clip"], [outside, "image", "Outside"],
+		[outside, "image", "Chosen photo", "original_media"], [outsideVideo, "video", "Chosen movie", "original_media"],
 		[escape, "image", "Escaping link"], [corrupt, "image", "Unsupported bytes"],
 		[join(folder, "absent.png"), "image", "Missing"], [sessionImage, "image", "Wrong route"],
 		[sessionImage, "image", "Upload", "media"], [image, "image", "Not an upload", "media"],
@@ -158,6 +162,9 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 	const first = fence("Exact project PNG"), second = fence("Project clip"), third = fence("Unsupported bytes");
 	const caption = "Unsupported bytes. " + "Đây là phần chú thích dài cho ảnh dọc. ".repeat(7);
 	const captioned = third[0].replace(third[1], JSON.stringify({ ...JSON.parse(third[1]), caption }));
+	const photo = fence("Chosen photo"), movieRef = fence("Chosen movie");
+	for (const match of [photo, movieRef]) assert.ok(!match[0].includes(server.home));
+	const external = { id: JSON.parse(photo[1]).projectRef };
 	const id = JSON.parse(first[1]).projectRef;
 	const resolve = (who, scope = {}, patch = {}) => who.root(async ctx => (await ctx.get(ProjectMedia, {
 		workspace: session, conversation: "1", machine, ...scope,
@@ -179,6 +186,10 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 	const viewer = await person(server, { name: "Project viewer", in: [session], role: "viewer" }, context);
 	const viewerClient = await server.client(viewer, context);
 	assert.equal(await resolve(viewerClient), image);
+	assert.equal(await resolve(client, {}, external), outside);
+	await assert.rejects(resolve(viewerClient, {}, external), error => !String(error).includes(server.home));
+	await assert.rejects(resolve(client, { workspace: sibling }, external));
+	await assert.rejects(resolve(client, {}, { ...external, kind: "video" }));
 	await client.root(async ctx => withTicks(await ctx.get(Workspace, { workspace: session }), "share")
 		.unsetRole({ party: { kind: "person", person: viewer.person } }, ctx), context);
 	await assert.rejects(resolve(viewerClient), "a previously authorized viewer lost access");
@@ -346,6 +357,9 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 	assert.ok(await b.evaluate(`document.body.innerText.includes('notes.md') && document.querySelectorAll('[data-genui-media]').length === 3`));
 	assert.equal((await readdir(uploads).catch(error => { if (error.code === "ENOENT") return []; throw error; })).length, 0);
 	await b.enter();
+	await wait("document.querySelector('[data-genui-picture] [data-image-viewer-picture]')?.naturalWidth > 0");
+	assert.ok(await b.evaluate(`!document.querySelector('[data-review-action=note], [data-review-action=attach], [data-ink]')`), "Working-folder images open without markup");
+	await b.click('[data-genui-picture] [data-open-file]');
 	const full = `${pane}?.querySelector('[data-files-image]')`;
 	await wait(`${pane}?.getAttribute('data-files-pane-file') === ${JSON.stringify(corrupt)} && ${full}?.naturalHeight === 990`);
 	// On a short phone, the center of a tall picture can land exactly under the
@@ -390,14 +404,49 @@ export default defineFacet((_host, self) => self.contribute(HarnessPlugins, [def
 	await rename(image + ".fixture-backup", image);
 	await press(firstFigure, "Retry preview");
 	await wait(`${img}?.naturalWidth > 0`);
+	const originals = await testModelProvider(server, { workspace: pi, by: as, name: "Outside originals",
+		script: [[photo[0], movieRef[0]].join("\n\n")] }, context);
+	await use(originals, "Pick a random picture and video from outside the project. Show both.");
+	const selectedPhoto = 'document.querySelector(\'[data-genui-media] img[alt="Chosen photo"]\')';
+	const selectedMovie = 'document.querySelector(\'[data-genui-media] video[aria-label="Chosen movie"]\')';
+	const seeOriginals = () => wait(`([...document.querySelectorAll('[data-genui-media]')].find(el =>
+		el.querySelector('figcaption')?.textContent === 'Chosen movie')?.scrollIntoView({block:'center'}),
+		${selectedPhoto}?.naturalWidth && ${selectedMovie}?.videoWidth)`);
+	await seeOriginals();
+	await b.evaluate(`${selectedPhoto}.closest('button').click()`);
+	await wait("document.querySelector('[data-genui-picture] [data-image-viewer-picture]')?.naturalWidth > 0");
+	assert.ok(await b.evaluate(`!document.querySelector('[data-review-action=note]') && !${selectedMovie}.closest('figure').querySelector('[data-mark-frame]')`));
+	await b.escape();
+	await wait("!document.querySelector('[data-genui-picture]')");
+	for (const [element, expected] of [[selectedPhoto, png], [selectedMovie, movie]]) {
+		const data = await b.evaluate(`fetch(${element}.currentSrc).then(r=>r.arrayBuffer()).then(data=>Array.from(new Uint8Array(data)))`);
+		assert.deepEqual(Buffer.from(data), expected);
+	}
+	assert.ok(await b.evaluate(`${selectedMovie}.paused && ${selectedMovie}.controls`));
+	await b.evaluate(`${selectedMovie}.muted = true; void ${selectedMovie}.play()`);
+	await wait(`${selectedMovie}.currentTime > 0.1`);
+	await rename(outside, outside + ".backup");
+	await symlink(image, outside);
+	await assert.rejects(resolve(client, {}, external));
+	await rm(outside);
+	await rename(outside + ".backup", outside);
+	assert.equal(await resolve(client, {}, external), outside);
 	const moved = join(server.home, "other-project");
 	await mkdir(moved);
 	await client.root(async ctx => withTicks(await ctx.get(AgentKind.contract, { workspace: session, thing: agent }), "configure")
 		.moveLocation({ conversation: "1", location: { machine, folder: moved } }, ctx), context);
 	await assert.rejects(resolve(client), "a working-folder change invalidates the registration");
-	await wait(`!${img}`);
+	await assert.rejects(resolve(client, {}, external));
+	await wait(`!${img} && !${selectedPhoto} && !${selectedMovie}`);
+	await client.root(async ctx => withTicks(await ctx.get(AgentKind.contract, { workspace: session, thing: agent }), "configure")
+		.moveLocation({ conversation: "1", location: { machine, folder } }, ctx), context);
+	await seeOriginals();
+	await client.root(async ctx => (await ctx.get(InlineDisplay, {}))
+		.choose({ mode: "blocked", expectedRevision: baseline ? 2 : 1 }, ctx), context);
+	await wait(`!${selectedPhoto} && !${selectedMovie}`);
+	await assert.rejects(resolve(client, {}, external));
 	assert.deepEqual(b.errors, []);
-	console.log("Verified actual worker tool + inline original PNG/video bytes and mobile playback; file fallback; viewer access and registration denial; session, conversation, machine, forged ref, kind, outside, symlink and move checks; no uploads written.");
+	console.log("Verified project and outside worker tools + inline original PNG/video bytes and mobile playback; file fallback; viewer access and registration denial; session, conversation, machine, forged ref, kind, outside, symlink and move checks; no uploads written.");
 } finally {
 	if (home === undefined) delete process.env.HOME;
 	else process.env.HOME = home;

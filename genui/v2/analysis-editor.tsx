@@ -259,7 +259,7 @@ function selectedRows(data: Analysis, view: View, fields: Fields) {
 	return undefined;
 }
 
-export function AnalysisEditor({ spec, fields, change, library, saveView }: Props) {
+export function AnalysisEditor({ spec, fields, change, flush, library, saveView }: Props) {
 	const [notice, report] = useState("");
 	const [restored, setRestored] = useState(0);
 	const repair = useRef<HTMLDetailsElement>(null);
@@ -396,7 +396,8 @@ export function AnalysisEditor({ spec, fields, change, library, saveView }: Prop
 				rows={2}
 				maxLength={2000}
 				value={fields["analysis:question"] ?? ""}
-				onValueChange={(value) => change({ "analysis:question": value })}
+				onValueChange={(value) => change({ "analysis:question": value }, "typing")}
+				onBlur={flush}
 			/>
 		</div>
 	);

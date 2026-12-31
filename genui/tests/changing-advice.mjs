@@ -77,7 +77,7 @@ async function checkAdvice({ t, pi, context, wait, fence }, loseChart) {
 			const input=${panel}.querySelector('input[aria-label="Quantity (lessons)"]');
 			input.focus(); input.select(); document.execCommand('insertText',false,'${value}');
 		})()`);
-		await wait(`${panel}.querySelector('input').value === '${value}' && !${panel}.innerText.includes('Saving…')`);
+		await wait(`${panel}.querySelector('input').value === '${value}' && !${panel}.hasAttribute('data-draft-unsynced')`);
 	};
 	const review = async (expected) => {
 		await b.evaluate(`${button("Review reply")}?.click()`);

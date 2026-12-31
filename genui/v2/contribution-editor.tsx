@@ -4,21 +4,21 @@ import { contributions, labelled, saveContributions, type Contribution } from ".
 import type { Answer, EditorProps } from "./types.ts";
 import styles from "./panel.module.css";
 
-export type ReviewProps<T> = Pick<EditorProps<Answer>, "fields" | "change"> & { section: T };
+export type ReviewProps<T> = Pick<EditorProps<Answer>, "fields" | "change" | "flush"> & { section: T };
 
 type Props = ReviewProps<Answer["sections"][number]> & {
 	children: (include: (entry: Contribution, label: string) => ReactNode) => ReactNode;
 };
 
-export function Contributions({ section, fields, change, children }: Props) {
+export function Contributions({ section, fields, change, flush, children }: Props) {
 	const items = contributions(section, fields);
 	const [proposal, propose] = useState<Contribution>();
-	function save(next: Contribution[]) {
+	function save(next: Contribution[], mode?: "typing") {
 		propose(undefined);
-		change(saveContributions(section, next));
+		change(saveContributions(section, next), mode);
 	}
-	function note(entry: Contribution, value: string) {
-		save(items.map((c) => (c === entry ? { ...entry, note: value } : c)));
+	function note(entry: Contribution, value: string, mode?: "typing") {
+		save(items.map((c) => (c === entry ? { ...entry, note: value } : c)), mode);
 	}
 	function include(entry: Contribution, label: string) {
 		const matches = items.filter((c) => c.item.normalize() === entry.item.normalize());
@@ -59,7 +59,8 @@ export function Contributions({ section, fields, change, children }: Props) {
 								maxLength={2000}
 								disabled={!!proposal}
 								value={entry.note}
-								onValueChange={(value) => note(entry, value)}
+								onValueChange={(value) => note(entry, value, "typing")}
+								onBlur={flush}
 							/>
 						))}
 				</div>

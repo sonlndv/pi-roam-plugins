@@ -1,5 +1,13 @@
 # GenUI changelog
 
+## [0.4.0] — image galleries and native picture preview
+
+- Compare two images side by side, swipe through a carousel or switch to a grid. Open any image in Pi’s view-only picture preview, then close it to return to the selected image. Adjacent images in earlier answers also group together.
+- Each reader still needs inline display and Pi Files access. The expanded viewer checks each image as you navigate. The agent can now select an eligible original outside the working folder when asked. Its path can appear in tool history. Ask to choose privately if you don’t want to share the path.
+- Mark a paused video frame and attach a PNG to your draft. **Attach copy** uploads it to session storage immediately, even before you send the message. Still images remain view-only.
+- Draft fields save after a pause or when you leave the field. Send uses your latest text.
+- Tested on Pi Roam 1.11.0 and 1.12.0. Reload open chats after updating.
+
 ## [0.3.0] — personal inline media controls and shared Live state
 
 - Choose whether GenUI shows inline pictures and videos for you across this Pi. Pick a duration, show just the current answer without changing the setting, or block inline media. Change the setting under **Your settings → Your preferences → Inline pictures and videos** or **Media access**.

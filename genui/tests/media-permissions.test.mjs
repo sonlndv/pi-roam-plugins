@@ -16,7 +16,7 @@ import { withChordHost } from "@earendil-works/pi-roam/v1/worker";
 import { InlineDisplay } from "../media-display.ts";
 import { MediaPermissions, RegisterMediaRequest } from "../media-permissions.ts";
 import { PermissionStore } from "../media-permission-store.ts";
-import { readMedia } from "../media.ts";
+import { ProjectMedia, readMedia, RegisterOriginalMedia, RegisterProjectMedia } from "../media.ts";
 import { extension } from "./authored.mjs";
 
 let plugin, server, as, cwd, pi, session, other, machine, worker, reader, image, folder;
@@ -98,6 +98,40 @@ test("the author receives a path-free request and no ability to pick or approve"
 	expect((await execute(args)).structuredOutput).toBe(structuredOutput);
 	for (const extra of [{ path: image }, { label: image }, { person: "somebody" }, { mode: "once" }])
 		await expect(execute({ ...args, ...extra })).rejects.toThrow();
+});
+
+test("agent-selected originals keep registration separate from display and private choices", async () => {
+	const guide = extension(undefined, session);
+	const name = "son__genui__original_media";
+	const tool = guide.tools.find(tool => tool.name === name);
+	expect(tool).toBeDefined();
+	expect(await guide.sections[0].render({})).toContain(name);
+	const q = query();
+	const args = { ...q, cwd, path: image };
+	const run = patch => tool.execute({ kind: q.kind, label: "Chosen picture", path: image, ...patch },
+		{ conversationId: q.conversation, env: { cwd }, memo: async () => q.id }, withChordHost(worker, context));
+	const { structuredOutput } = await run({});
+	expect(structuredOutput).not.toContain(server.home);
+	expect(readMedia(structuredOutput.split("\n").at(-2))).toEqual({ kind: "image", label: "Chosen picture", projectRef: q.id });
+	for (const patch of [{ label: image }, { caption: image }, { label: "https://example.invalid" }, { mode: "session" }])
+		await expect(run(patch)).rejects.toThrow();
+	expect(await call(worker, RegisterOriginalMedia, "register", args)).toBe(q.id);
+	await expect(call(reader, RegisterOriginalMedia, "register", args)).rejects.toThrow();
+	await expect(call(worker, RegisterOriginalMedia, "register", args, other)).rejects.toThrow();
+	await expect(call(worker, RegisterProjectMedia, "register", args)).rejects.toThrow();
+	const second = join(folder, "different.png");
+	const project = join(cwd, "inside.png");
+	await cp(image, second);
+	await cp(image, project);
+	await expect(call(worker, RegisterOriginalMedia, "register", { ...args, path: second })).rejects.toThrow();
+	for (const patch of [{ path: project }, { cwd: folder }, { kind: "video" }, { conversation: "2" }])
+		await expect(call(worker, RegisterOriginalMedia, "register", { ...args, id: uuidv7(), ...patch })).rejects.toThrow();
+	const resolve = display => reader.root(async ctx => (await ctx.get(ProjectMedia, {
+		workspace: session, conversation: q.conversation, machine,
+	})).resolve({ id: q.id, kind: q.kind, display }, ctx), context);
+	await expect(resolve({ mode: "allowed", revision: 0 })).rejects.toThrow();
+	expect(await resolve({ mode: "once-in-view", revision: 0 })).toBe(image);
+	await withCurrent(reader, current => expect(current().grants).toEqual([]));
 });
 
 test("only the session worker registers requests and cannot change a request on replay", async () => {
@@ -288,12 +322,16 @@ test("only a visible, canonical, reachable file of the requested kind is reviewa
 	await cp(image, join(folder, "unsafe.svg"));
 	await symlink(image, link);
 	await symlink(folder, linkFolder, "dir");
-	for (const patch of [
-		{ file: dir }, { file: link }, { file: join(linkFolder, "example.png") }, { file: join(hidden, "test.png") },
-		{ file: join(folder, ".hidden.png") }, { file: join(folder, "wrong.webm") }, { file: join(folder, "unsafe.svg") },
-		{ file: `${folder}/../photos/example.png` }, { file: `${folder}//example.png` }, { file: join(folder, "missing.png") },
-		{ folder: cwd }, { folder: image }, { folder: linkFolder }, { folder: server.home }, { folder: "/" },
-	]) await expect(read("prepare", { ...draft, ...patch })).rejects.toThrow(/unavailable/i);
+	for (const file of [
+		dir, link, join(linkFolder, "example.png"), join(hidden, "test.png"), join(folder, ".hidden.png"),
+		join(folder, "wrong.webm"), join(folder, "unsafe.svg"), `${folder}/../photos/example.png`,
+		`${folder}//example.png`, join(folder, "missing.png"),
+	]) {
+		await expect(read("prepare", { ...draft, file })).rejects.toThrow(/unavailable/i);
+		await expect(call(worker, RegisterOriginalMedia, "register", { ...query(), cwd, path: file })).rejects.toThrow();
+	}
+	for (const scope of [cwd, image, linkFolder, server.home, "/"])
+		await expect(read("prepare", { ...draft, folder: scope })).rejects.toThrow(/unavailable/i);
 	for (const file of ["relative.png", "https://example.invalid/image.png"]) await expect(read("prepare", { ...draft, file })).rejects.toThrow();
 	for (const args of [{ mode: "once" }, { mode: "reuse" }, { mode: "session" }, { mode: "session", end: "forever" }]) {
 		const { reviewId } = await read("prepare", { ...draft, folder });
@@ -701,4 +739,22 @@ test("global display expiry at the commit fence rejects a still-fresh private re
 		} finally { staged.mockRestore(); }
 		expect(await call(client, MediaPermissions, "inspect", q)).toEqual({ status: "pending", version: 0 });
 	} finally { clock.mockRestore(); }
+});
+
+test("an outside video reference cannot extend the reader's display deadline", async () => {
+	const video = join(folder, "original.webm");
+	await cp("tests/fixtures/silent-preview.webm", video);
+	const { id, kind, conversation } = query("video");
+	await call(worker, RegisterOriginalMedia, "register", { id, kind, conversation, cwd, path: video });
+	const timed = await reader.root(async ctx => {
+		const policy = await ctx.get(InlineDisplay, {});
+		const { revision } = await policy.sync({}, ctx);
+		return policy.choose({ expectedRevision: revision, mode: "allowed", end: "minutes" }, ctx);
+	});
+	const resolve = () => reader.root(async ctx => (await ctx.get(ProjectMedia, { workspace: session, conversation, machine }))
+		.resolve({ id, kind, display: { mode: "allowed", revision: timed.revision } }, ctx), context);
+	expect(await resolve()).toBe(video);
+	const clock = vi.spyOn(Date, "now").mockReturnValue(timed.until);
+	try { await expect(resolve()).rejects.toThrow(); }
+	finally { clock.mockRestore(); }
 });

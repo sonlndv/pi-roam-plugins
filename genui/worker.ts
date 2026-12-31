@@ -5,7 +5,7 @@ import { defineTool, HarnessPlugins } from "@earendil-works/pi-roam/v1/worker/ha
 import { conversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { liveTools } from "./live-state-worker.ts";
 import { findExamples } from "./catalog.ts";
-import { MediaRequest, MediaSpec, readMedia, RegisterProjectMedia } from "./media.ts";
+import { MediaRequest, MediaSpec, readMedia, RegisterOriginalMedia, RegisterProjectMedia } from "./media.ts";
 import { RegisterMediaRequest } from "./media-permissions.ts";
 import { genui } from "./plugin.ts";
 import { approveAction } from "./v2/approval-worker.ts";
@@ -19,7 +19,8 @@ When asking a person to choose (including yes/no, next steps, grill-me and grill
 For an action that needs new permission, use the actual approval gate, not an ordinary reply, a pasted receipt or a sensitive discussion card. When a native gate applies (such as badlogic.approvals for bash), let it ask on the parked call; never ask for the same permission first in GenUI. Otherwise use son__genui__approve_action for one concrete, stable, fully scoped tool call: title the action and disclose target/account/environment, all actual non-secret arguments, and consequences. Use explicit immutable targets and version/precondition arguments where needed. Do not use for shell, scripts, indirect calls, vague plans, secret-bearing inputs, or tools that already ask for approval. If the scope cannot be represented faithfully, do not proceed. Approve & proceed runs that invocation through normal Pi gates; do not run it again or ask the person to restate valid approval. After rejection, deferral, expiry, or discussion, do not execute or automatically re-ask. If execution is uncertain, verify the target before any retry.
 For a choice with linked evidence or reviews use son__genui__answer instead: one native reply, not separate cards. Put shared evidence once in sections with stable IDs, specific evidence beside its question. Declare links and known rules, not layouts. For standalone review or exploration use son__genui__plan, son__genui__research or son__genui__analysis.
 In code mode inspect api("son__genui") and return the tool result to yourself. Copy its entire genui fence VERBATIM once after the readable answer. If unavailable or invalid keep readable prose. No secrets. A selection, review or reply is not permission or proof of action. Never infer answers or submit for anyone.
-To show an image or video in the reply, use son__genui__media with its actual full path in this session's uploads (e.g. the path returned in generate_images' images list), and copy its entire genui-media fence. Provide meaningful alt text for images, or a short label for videos; optionally add a caption. Do not embed outside URLs or unrelated files, and do not copy files merely to bypass the upload boundary. For an existing image or video within this conversation’s working folder (not an upload), use son__genui__project_media only when the person explicitly asks to show the specific file. Emit the returned reference fence, never a direct path or URL embed. Each reader’s personal inline display setting is separate from file access. When asked to create and show media, use eligible originals produced directly in the working folder, not staged copies. If an original is out of scope, explain that it cannot be shown here; do not promise screenshots and then ask the reader to locate them. Use son__genui__request_media only when the person wants to choose a file privately. Pass its kind and a public description, no location, URL or permission, and copy the returned fence. Markdown and other files remain links.
+When asked to show pictures or videos, use the eligible originals, not staged copies. For this session’s uploads use son__genui__media. For existing files inside this conversation’s working folder use son__genui__project_media when explicitly requested. For files outside both use son__genui__original_media. If asked to choose, including at random, pick a suitable file with tools you already have permission to use. Do not ask the reader to pick it. Pass the exact full path, kind, meaningful image alt text or short video label, and optional caption. Tool inputs can appear in history. Avoid sensitive paths and use only public labels and captions. Each reader needs their own Pi Files access and inline display permission.
+Use son__genui__request_media only when the person wants to choose privately. Pass the kind and a public description, never a location, URL or permission. Copy each returned genui-media fence verbatim. Place related images together as adjacent top-level fences for a gallery. Use captions for their labels. Separate unrelated images with prose. At most four media items per answer. Never embed direct paths or outside URLs. When asked to create and show media, use originals produced directly in the working folder. If unavailable, explain the limit. Markdown and other files remain links.
 Legacy ui fences are for specialized visuals only. Use Text("**Markdown prose**"), not Markdown(...). Use Progress(50, max:100) for 50%, or Progress(0.5, max:1) for a fraction. Use inline values, one statement per line, named arguments last. No new reply actions, JavaScript, HTML, Load, files, web, project queries or app blocks. Example:
 $seats = 10
 Card("Example", [Slider($seats, 1, 50, label: "Seats"), Metric("Total", "$" + fmt(12 * $seats))])`;
@@ -105,43 +106,50 @@ function requestMediaTool(session: SessionId) {
 	});
 }
 
-function mediaTool(route: "media" | "project_media", session: SessionId, uploads: MachineUploader["folder"]) {
+const mediaDescriptions = {
+	media: "Show an image or video from this session’s uploads. Supply its full uploaded path and an accessible label. Checks scope without reading or copying the file.",
+	project_media: "Preview a requested image or video in this conversation’s working folder. Returns a conversation-bound reference. No copy or upload.",
+	original_media: "Preview a requested or agent-selected image or video outside the working folder and uploads. For random picks choose the file first with authorized tools. Use its exact full path and a public label. Paths may appear in tool history. No picker or new access.",
+};
+
+function mediaTool(route: keyof typeof mediaDescriptions, session: SessionId, uploads: MachineUploader["folder"]) {
 	return defineTool({
 		name: agentTool("son.genui", route),
-		description: route === "media"
-			? "Show an existing image or video from this session’s uploads in chat. Supply its full uploaded path and an accessible label. Checks scope without reading or copying the file."
-			: "Preview an existing image or video in this conversation’s working folder when the person explicitly asks for that file. Returns a conversation-bound reference. No file is copied or uploaded; readers still need native Pi file access.",
+		description: mediaDescriptions[route],
 		parameters: MediaSpec,
 		structuredOutputSchema: str(),
 		replay: "safe",
 		async execute(args, api, context) {
 			const { path, kind, label, caption } = args;
-			let source = JSON.stringify(args).replaceAll("`", "\\u0060");
+			const source = JSON.stringify(args).replaceAll("`", "\\u0060");
 			readMedia(source);
 			if (!api.env) throw new Error("Media previews require a conversation with a working machine.");
 			const cwd = api.env.cwd;
-			const root = await uploads(api.env, context).catch(() => undefined);
-			const folder = root && appendedPath(root, session);
-			if (!root || !folder) throw new Error("Media scope unavailable on this machine.");
-			const names = pathBelow(folder, path);
-			const upload = names?.length === 1 && appendedPath(folder, names[0]) === path;
-			const project = pathBelow(cwd, path)?.length && !pathBelow(root, path);
-			if (route === "media" && !upload) {
-				if (project) throw new Error("Use son__genui__project_media only if the person explicitly requested this working-folder file.");
-				throw new Error("Use a file directly in this session’s uploads. Do not copy files to bypass this limit.");
-			}
-			if (route === "project_media") {
+			const original = route === "original_media";
+			if (original) {
+				if (/[/\\]/.test(label + (caption ?? ""))) throw new Error("Use a public description without a path or URL.");
+			} else {
+				const root = await uploads(api.env, context).catch(() => undefined);
+				const folder = root && appendedPath(root, session);
+				if (!root || !folder) throw new Error("Media scope unavailable on this machine.");
+				const names = pathBelow(folder, path);
+				const upload = names?.length === 1 && appendedPath(folder, names[0]) === path;
+				const project = pathBelow(cwd, path)?.length && !pathBelow(root, path);
+				if (route === "media") {
+					if (upload) return mediaFence(source);
+					if (project) throw new Error("Use son__genui__project_media only if the person explicitly requested this working-folder file.");
+					throw new Error("Use a file directly in this session’s uploads. Do not copy files to bypass this limit.");
+				}
 				if (upload) throw new Error("Use son__genui__media for this session’s uploads.");
-				if (!project) throw new Error("Outside this conversation’s working folder. A shared repository does not grant access. Explain the limit; use son__genui__request_media only if the person wants to pick the original.");
-				const id = await api.memo("project-media-id", uuidv7(), context);
-				const projectRef = await chord(async ctx => {
-					if (ctx.principal?.kind !== "worker" || ctx.principal.session !== session) throw new Error("Wrong worker.");
-					const registry = await ctx.get(RegisterProjectMedia, { workspace: session });
-					return registry.register({ id, conversation: conversationKey(api.conversationId), cwd, path, kind }, ctx);
-				}, context).catch(() => { throw new Error("Project preview unavailable. Check file access and the working folder."); });
-				source = JSON.stringify({ projectRef, kind, label, caption }).replaceAll("`", "\\u0060");
+				if (!project) throw new Error("Outside this conversation’s working folder. Use son__genui__original_media for an eligible original or son__genui__request_media for a private pick.");
 			}
-			return mediaFence(source);
+			const id = await api.memo(original ? "original-media-id" : "project-media-id", uuidv7(), context);
+			const projectRef = await chord(async ctx => {
+				if (ctx.principal?.kind !== "worker" || ctx.principal.session !== session) throw new Error("Wrong worker.");
+				const registry = await ctx.get(original ? RegisterOriginalMedia : RegisterProjectMedia, { workspace: session });
+				return registry.register({ id, conversation: conversationKey(api.conversationId), cwd, path, kind }, ctx);
+			}, context).catch(() => { throw new Error("Media preview unavailable. Check file access and scope."); });
+			return mediaFence(JSON.stringify({ projectRef, kind, label, caption }).replaceAll("`", "\\u0060"));
 		},
 	});
 }
@@ -167,6 +175,7 @@ export default defineFacet(host => contribute(host, genui.id("tools"), self => {
 				catalogTool,
 				mediaTool("media", session, uploads),
 				mediaTool("project_media", session, uploads),
+				mediaTool("original_media", session, uploads),
 				requestMediaTool(session),
 				...liveTools(session),
 			],

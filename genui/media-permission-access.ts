@@ -19,7 +19,7 @@ export type PreviewAccess = {
 	check(selection: Selection): Promise<string>;
 };
 
-function visible(at: MachineHost, path: string) {
+export function visibleMediaPath(at: MachineHost, path: string) {
 	const parts = pathParts(path);
 	return parts && parts.names.length > 0 && !checkValue(FolderPath, path) &&
 		parts.names.every(name => !name.startsWith(".") && !/[\\:\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(name)) &&
@@ -66,9 +66,9 @@ export async function withPreviewAccess<T>(
 		};
 		const check = async ({ file, folder }: Selection) => {
 			const at = await reachMachine(await ctx.get(Things, {}), keep, workspace, machine, working);
-			if (!at || !validMediaPath(file, kind) || !visible(at, file)) throw unavailable();
+			if (!at || !validMediaPath(file, kind) || !visibleMediaPath(at, file)) throw unavailable();
 			if (folder !== undefined) {
-				if (!visible(at, folder) || pathBelow(folder, at.home) !== undefined || !pathBelow(folder, file)?.length) throw unavailable();
+				if (!visibleMediaPath(at, folder) || pathBelow(folder, at.home) !== undefined || !pathBelow(folder, file)?.length) throw unavailable();
 				const entry = await files.info({ path: folder }, working);
 				if (entry.path !== folder || entry.kind !== "directory") throw unavailable();
 			}

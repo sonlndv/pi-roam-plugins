@@ -22,7 +22,7 @@ export function ComparisonEvidence({ spec, section, fields = {} }: { spec: Answe
 }
 
 export function AnswerEditor({ spec, ...props }: EditorProps<Answer>) {
-	const { fields, change } = props;
+	const { fields, change, flush } = props;
 	const draft = answerDraft(spec, fields);
 	const canPair = spec.questions.length === 1 && !spec.history?.length && !spec.charts?.length &&
 		spec.sections.every((s) => s.kind === "estimate" || s.kind === "comparison");
@@ -31,10 +31,10 @@ export function AnswerEditor({ spec, ...props }: EditorProps<Answer>) {
 			{spec.sections.map((section) => {
 				if (section.kind === "matrix") return <MatrixEvidence key={section.id} matrix={section} />;
 				if (section.kind === "plan" || section.kind === "research") {
-					return <ItemEditor key={section.id} section={section} fields={fields} change={change} />;
+					return <ItemEditor key={section.id} section={section} {...{ fields, change, flush }} />;
 				}
 				if (section.kind === "analysis") {
-					return <ValueEditor key={section.id} section={section} fields={fields} change={change} />;
+					return <ValueEditor key={section.id} section={section} {...{ fields, change, flush }} />;
 				}
 				if (section.kind === "comparison") {
 					return <ComparisonEvidence key={section.id} spec={spec} section={section} fields={fields} />;
@@ -51,7 +51,8 @@ export function AnswerEditor({ spec, ...props }: EditorProps<Answer>) {
 								value={raw}
 								inputMode="numeric"
 								maxLength={32}
-								onValueChange={(value) => change(answerDraft(spec, { ...fields, [quantityKey]: value }).fields)}
+								onValueChange={(value) => change(answerDraft(spec, { ...fields, [quantityKey]: value }).fields, "typing")}
+								onBlur={flush}
 							/>
 						</label>
 						<Contributions section={section} fields={fields} change={change}>
