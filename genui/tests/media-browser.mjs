@@ -123,9 +123,30 @@ try {
 	const picture = `document.querySelector('[data-genui-media] img[alt="Test image"]')`;
 	const movie = `document.querySelector('[data-genui-media] video')`;
 	const figure = label => `[...document.querySelectorAll('[data-genui-media]')].find(el=>el.querySelector('figcaption').textContent===${JSON.stringify(label)})`;
-	await wait(figure(caption));
-	await b.evaluate(`${figure(caption)}.scrollIntoView({block:'center'})`);
-	await wait(`${picture}?.naturalWidth > 0`);
+	async function showMedia(label, element, dimension) {
+		let wheel, previous;
+		await wait(`Visible and decoded ${dimension === "naturalWidth" ? "image" : "video"}`, async () => {
+			const state = await b.evaluate(`(() => {
+				const target = ${figure(label)};
+				const scroll = target?.closest('[data-transcript-scroller]');
+				if (!scroll) return false;
+				const view = scroll.getBoundingClientRect(), box = target.getBoundingClientRect();
+				const top = Math.max(0, view.top), bottom = Math.min(innerHeight, view.bottom);
+				const x = view.left + view.width / 2, y = (top + bottom) / 2;
+				if (bottom <= top || !scroll.contains(document.elementFromPoint(x, y))) return false;
+				if (box.bottom > top && box.top < bottom) return target.contains(${element}) && ${element}.${dimension} > 0;
+				return { x, y, deltaY: box.top + box.height / 2 - y };
+			})()`);
+			if (state === true) return true;
+			if (state && !wheel && JSON.stringify(state) === JSON.stringify(previous)) {
+				await b.call("Input.dispatchMouseEvent", { type: "mouseWheel", deltaX: 0, ...state });
+				wheel = true;
+			}
+			previous = state;
+			return false;
+		});
+	}
+	await showMedia(caption, picture, "naturalWidth");
 	assert.ok(await b.evaluate(`${picture}.getBoundingClientRect().width <= innerWidth`));
 	const payload = await b.evaluate(`fetch(${picture}.currentSrc).then(r=>r.arrayBuffer()).then(bytes=>Array.from(new Uint8Array(bytes)))`);
 	assert.deepEqual(Buffer.from(payload), png);
@@ -141,31 +162,7 @@ try {
 	await b.escape();
 	await wait("!document.querySelector('[data-genui-picture]')");
 	await t.open(targetPath([pi, session], { kind: "workspace", workspace: session }));
-	await wait(figure("Silent video"));
-	async function showVideo() {
-		let wheel, previous;
-		await wait("Visible and decoded inline video", async () => {
-			const state = await b.evaluate(`(() => {
-				const target = ${figure("Silent video")};
-				const scroll = target?.closest('[data-transcript-scroller]');
-				if (!scroll) return false;
-				const view = scroll.getBoundingClientRect(), box = target.getBoundingClientRect();
-				const top = Math.max(0, view.top), bottom = Math.min(innerHeight, view.bottom);
-				const x = view.left + view.width / 2, y = (top + bottom) / 2;
-				if (bottom <= top || !scroll.contains(document.elementFromPoint(x, y))) return false;
-				if (box.bottom > top && box.top < bottom) return target.contains(${movie}) && ${movie}.videoWidth > 0;
-				return { x, y, deltaY: box.top + box.height / 2 - y };
-			})()`);
-			if (state === true) return true;
-			if (state && !wheel && JSON.stringify(state) === JSON.stringify(previous)) {
-				await b.call("Input.dispatchMouseEvent", { type: "mouseWheel", deltaX: 0, ...state });
-				wheel = true;
-			}
-			previous = state;
-			return false;
-		});
-	}
-	await showVideo();
+	await showMedia("Silent video", movie, "videoWidth");
 	assert.ok(await b.evaluate(`${movie}.controls && ${movie}.playsInline && !${movie}.autoplay && ${movie}.paused && ${movie}.currentTime === 0`));
 	await b.evaluate(`${movie}.scrollIntoView({block:'center'})`);
 	assert.ok(await b.evaluate(`(() => {
