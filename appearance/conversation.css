@@ -1,0 +1,366 @@
+/* Use Pi's measured column on both sides of the dock. Keep the native
+   padding, safe areas, scroll anchors, clipping and streaming rows intact. */
+:root[data-son-appearance] :is([data-transcript-scroller], div:has(> [data-main-foot])) {
+	--semantic-dimension-size-max-width-content-medium: 44rem;
+}
+
+/* The message box is as wide as the chat, edge on edge, as Son asked and as Pi has it in a narrow pane. In a wide one Pi
+   hangs it out by its text inset. A new chat has the same box, so it keeps its width when the chat starts. */
+:root[data-son-appearance] :is([data-main-foot], [data-coding-start-composer]) {
+	--transcript-composer-hang: 0;
+	--transcript-composer-hang-inset: 0px;
+	/* The words of the line below start on the edge too: its buttons reach 8px past them. Pi leaves 2px when the box does not hang. */
+	@media (width >= 48rem) {
+		& [data-composer-footer] { margin-inline: -8px; }
+	}
+}
+
+/* A scrollbar that takes room takes it at the end side only, which pushed the words out of line with the message box.
+   The list around it knows the whole width, so the column keeps the same room free at the start: what is missing of it
+   in the scroller. Not scrollbar-gutter: both-edges, which Pi's Mac app puts on the end side twice. A bar drawn over
+   the page takes none. */
+:root[data-son-appearance] [data-transcript-scroller] {
+	scrollbar-gutter: stable;
+	--son-column: calc(var(--semantic-dimension-size-max-width-content-medium) + 2 * var(--semantic-dimension-space-padding-xxx-large));
+	--son-column-start: max((100cqi - var(--son-column)) / 2, 100cqi - 100%);
+	--son-column-size: min(var(--son-column), 200% - 100cqi);
+	& > [data-selectable] {
+		max-inline-size: var(--son-column-size);
+		margin-inline: var(--son-column-start) 0;
+	}
+	/* A browser that keeps the reader's place gives it up while a margin or a width around the words changes, as these do
+	   with every step of the window. Tracks of a grid may change. */
+	@supports (overflow-anchor: auto) {
+		&:not([data-reversed]) {
+			display: grid;
+			grid-template-columns: var(--son-column-start) var(--son-column-size);
+			align-content: start;
+			& > [data-selectable] {
+				grid-column: 2;
+				max-inline-size: none;
+				margin-inline: 0;
+			}
+		}
+	}
+
+	/* Keep Pi's end track, inline status reserve and clipping. Only plain
+	   sent prompts get the softer corner and a more legible clock. The
+	   :where() comes first so Chromium never tests :only-child on the page
+	   root: that restyles the page when the first menu opens beside it. */
+	& [data-transcript-user="own"]:not([data-pending])
+		> :where([data-transcript-user] > *):only-child:has(p):not(:has([data-transcript-drawn], [data-transcript-note], [data-transcript-images])) {
+		border-radius: var(--son-popup-radius);
+		& > div > time { color: var(--semantic-color-text-secondary); }
+
+		/* At large text sizes a date with a year can exceed the entire
+		   bubble. Give the actual metadata row its own wrapping line. */
+		@container (inline-size < 18rem) {
+			--message-time: "";
+			--message-status-room: 0px;
+			& > :has(> time) {
+				position: static;
+				align-self: end;
+				max-inline-size: 100%;
+				& time {
+					white-space: normal;
+					text-align: end;
+				}
+			}
+		}
+	}
+
+	& [data-transcript-markdown] > [data-text-context="prose"] {
+		& > :is(p, ul, ol) { line-height: 1.56; }
+		& > :is(p, ul, ol):not(:first-child) { margin-block-start: .625em; }
+		& > :is(h2, h3, h4):not(:first-child) { margin-block-start: 1em; }
+		& > :is(h2, h3, h4) { font-weight: 600; }
+		& > :is(ul, ol) > li + li { margin-block-start: .25em; }
+		& a { text-underline-offset: .18em; }
+	}
+
+	/* An end ellipsis hides the filename, the one part that tells two long
+	   paths apart, and touch has no tooltip to recover it. Wrap instead, as in
+	   the composer; the full row keeps the chip short. Copy text is unchanged. */
+	& :is([data-transcript-markdown], [data-transcript-user]) :is([data-mention-open], [data-mention-drag]):has(> [data-mention-type="pi.files.file"]) {
+		max-inline-size: 100%;
+		& > [data-mention-type="pi.files.file"] {
+			white-space: normal;
+			overflow-wrap: break-word;
+			text-align: start;
+			/* Half of Pi's one-line height, so a short name is still a pill. */
+			border-radius: .625rem;
+		}
+	}
+
+	/* Retain the native file label, tooltip and drag surface – inline file
+	   references must not become full-width cards in the middle of a sentence. */
+	& [data-transcript-markdown] button[data-mention-open="pi.files.file"] {
+		display: inline-flex;
+		vertical-align: middle;
+		border-radius: var(--son-action-radius);
+		/* Pi first draws the name as code and turns it into this when the folder is known. It takes no more than the
+		   line, so the lines around it stay where they are and it covers none of their words. */
+		margin-block: calc((1lh - 24px) / 2);
+		@media (any-pointer: coarse), (width < 48rem) {
+			position: relative;
+			&::before { content: ""; position: absolute; inset: -10px 0; }
+		}
+		/* Let Pi own checking, warning chips, copy text and the accessible
+		   suffix on the button. Only the inner chip gets a decorative cue. */
+		& [data-mention-type="pi.files.file"] {
+			min-block-size: 24px;
+			margin-block: 0;
+			padding: 0 8px;
+			border-radius: inherit;
+		}
+		& [data-mention-type="pi.files.file"]:not([data-mention-unavailable]) {
+			& svg { color: var(--son-inkline-action); }
+			& [data-file-chip="name"] {
+				color: var(--semantic-color-text-primary);
+				font-weight: 500;
+			}
+			&::after {
+				content: "";
+				flex: none;
+				inline-size: 1em;
+				block-size: 1em;
+				margin-inline-start: 4px;
+				background: var(--semantic-color-text-secondary);
+				mask: url("./open-artifact.svg") center / contain no-repeat;
+			}
+			background: var(--son-appearance-surface);
+			box-shadow: inset 0 0 0 1px var(--son-appearance-border);
+		}
+		&:focus-visible { outline: 2px solid var(--son-inkline-action); outline-offset: 2px; }
+		@media (hover: hover) {
+			&:hover [data-mention-type="pi.files.file"]:not([data-mention-unavailable]) { background: var(--son-thread-current); }
+		}
+	}
+
+	/* Keep the copy action out of the horizontal scrollport. Pi normally
+	   overlays it on desktop but reserves a separate column on touch. */
+	& [data-transcript-answer] [data-transcript-markdown] [data-code-snippet] {
+		--son-copy-target: 32px;
+		border-radius: var(--son-popup-radius);
+		background: var(--son-plate);
+		& pre { padding-inline-end: 1rem; }
+		& > :has(> [data-copy-state]) {
+			position: static;
+			background: transparent;
+			padding: 0;
+			margin-block: 2px;
+			margin-inline-end: 4px;
+			block-size: auto;
+			&::before { content: none; }
+			&:focus-within { opacity: 1; transition: none; }
+		}
+		& button[data-copy-state] {
+			min-inline-size: var(--son-copy-target);
+			min-block-size: var(--son-copy-target);
+			border-radius: var(--son-action-radius);
+			color: var(--semantic-color-text-secondary);
+			&:focus-visible {
+				outline: 2px solid var(--semantic-color-focus-ring);
+				outline-offset: -2px;
+			}
+		}
+		@media (any-pointer: coarse), (width < 48rem) {
+			--son-copy-target: 44px;
+			& > :has(> [data-copy-state]) { margin: 0; }
+			& pre { padding-block: max(12px, .5rem); }
+		}
+	}
+
+	& [data-transcript-answer-foot] {
+		margin-block-start: 4px;
+		gap: 0;
+		color: var(--semantic-color-text-secondary);
+		& time { color: inherit; }
+		& button {
+			min-inline-size: 32px;
+			min-block-size: 32px;
+			border-radius: var(--son-action-radius);
+			color: inherit;
+		}
+		/* The first drawing starts where the words start, not its target. */
+		& button:first-of-type { margin-inline-start: var(--son-foot-start, -6px); }
+		& button:enabled { opacity: 1; }
+		& button:focus-visible { outline: 2px solid var(--son-inkline-action); outline-offset: -2px; }
+		@media (hover: hover) {
+			& button:hover { color: var(--son-inkline-action); }
+		}
+		@media (width < 48rem), (any-pointer: coarse) {
+			--son-foot-start: -12px;
+			& button { min-inline-size: 44px; min-block-size: 44px; }
+		}
+		/* On the narrowest phones the page edge is closer than half a target. */
+		@media (width < 23rem) { --son-foot-start: -8px; }
+	}
+
+	/* A failure is said, not boxed: the sign and its first line in red, the reason in the quiet ink, both on the text column. */
+	& [data-notice="negative"] {
+		background: none;
+		border-radius: 0;
+		padding-inline: var(--semantic-dimension-size-icon) 0;
+		padding-block: 0;
+		color: var(--semantic-color-text-negative);
+		--notice-icon: currentColor;
+		& > :nth-child(2) { margin-block-end: 0; }
+		& > :last-child > div {
+			padding-inline: var(--semantic-dimension-space-gap-small) 0;
+			font: var(--semantic-typography-ui-secondary);
+		}
+	}
+}
+
+/* A file in a sent message takes the whole width where the column is very narrow. It stands alone: nested in the rule
+   above, WebKit tested it against the whole chat, and each batch of older messages froze a flick three times as long. */
+:root[data-son-appearance] [data-transcript-scroller] [data-transcript-user="own"] > :has([data-mention-type="pi.files.file"]) {
+	@container (inline-size < 18rem) {
+		max-inline-size: 100%;
+		padding-inline: 12px;
+	}
+}
+
+/* What stands in the dock after the messages. Only the chat's pane tests it,
+   and the rules below read the flag. A :has() above a message makes Chromium
+   restyle the whole transcript for each letter typed or word streamed. */
+:root[data-son-appearance] :is([data-pane="transcript"], [data-coding-strip-body="transcript"]):has([data-coding-here-share]) {
+	--son-invite: shown;
+	&:not(:has([data-subagents-bar])) { --son-invite-alone: yes; }
+}
+
+/* In a short chat, Invite floats over the end of the code row. Reserve
+   at most one target there, on the same side as Invite in either direction. */
+@media (any-pointer: coarse) {
+	@container style(--son-invite: shown) {
+		:root[data-son-appearance] [data-coding-strip-body="transcript"] [data-transcript]
+			[data-transcript-answer] [data-transcript-markdown] [data-code-snippet] {
+			margin-inline-end: clamp(0px, 28rem - 100dvh, max(var(--son-copy-target), 1.5rem));
+		}
+	}
+}
+
+@media (pointer: coarse), (width < 48rem) {
+	:root[data-son-appearance] :is([data-pane="transcript"], [data-coding-strip-body="transcript"]) {
+		& :has(> [data-transcript-scroller]) { container-type: size; }
+
+		@container (block-size >= 96px) and style(--son-invite-alone: yes) {
+			& [data-transcript][data-transcript]
+				[data-transcript-scroller] ~ :has(> [data-transcript-to-end]) {
+				padding-block-end: var(--semantic-dimension-space-gap-small);
+				z-index: 4;
+
+				/* Keep the center of Steps reachable in shallow panes. */
+				@container (block-size < 256px) and (inline-size >= 280px) {
+					align-items: flex-end;
+					padding-inline-end: 60px;
+				}
+			}
+		}
+
+		/* The keyboard and a long draft leave a short pane, and each new line of the draft makes it shorter. The jump
+		   button then joins the row of Subagents and Invite. The text keeps its width: a gutter for the button wrapped
+		   every line anew in the middle of typing, and again when the keyboard closed. */
+		@container (block-size < 148px) {
+			& [data-transcript][data-transcript]
+				[data-transcript-scroller] ~ :has(> [data-transcript-to-end]) {
+				align-items: flex-end;
+				padding-block-end: var(--semantic-dimension-space-gap-small);
+				padding-inline-end: var(--semantic-dimension-space-gap-small);
+				z-index: 4;
+				@container style(--son-invite: shown) { padding-inline-end: 60px; }
+			}
+		}
+	}
+}
+
+/* Someone types in a card of the chat with the keyboard up (card-typing.tsx). Less than half the phone is left, so the
+   message box, the row above it and the jump button make way. All come back with their draft when the typing ends. */
+:root[data-son-appearance] [data-son-card-typing] {
+	& [data-main-foot], & [data-transcript-to-end] { display: none; }
+	& [data-transcript] { --transcript-dock-overlap: 0px; }
+}
+
+:root[data-son-appearance] [data-transcript-to-end] {
+	& > button {
+		background: var(--son-appearance-surface);
+		color: var(--son-inkline-action);
+		border-radius: var(--son-action-radius);
+		box-shadow: 0 1px 5px rgb(0 0 0 / 15%), inset 0 0 0 1px var(--semantic-color-border-secondary);
+		@media (forced-colors: none) {
+			/* Elanor layers a smaller secondary face inside the button. */
+			&::before { content: none; }
+		}
+		&:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+		@media (pointer: coarse), (width < 48rem) {
+			min-inline-size: 56px;
+			min-block-size: 44px;
+		}
+		@media (hover: hover) {
+			&:hover { background: var(--son-thread-current); }
+		}
+	}
+}
+
+/* Invite stands over the messages as the button above does, so it has the same body. Without one it cut a hole in
+   the message behind it. */
+:root[data-son-appearance] [data-coding-here][data-coding-here] {
+	--chip-fill: var(--son-appearance-surface);
+	margin-inline-end: 0;
+	border-radius: var(--son-action-radius);
+	justify-content: center;
+	box-shadow: 0 1px 5px rgb(0 0 0 / 15%), inset 0 0 0 1px var(--semantic-color-border-secondary);
+	&:active { --chip-fill: var(--son-thread-current); }
+	@media (hover: hover) {
+		&:hover { --chip-fill: var(--son-thread-current); }
+	}
+}
+
+/* The product mark identifies replies only in Coding's main Chat pane,
+   never a human sender, tool output or an embedded subagent. */
+:root[data-son-appearance] :is([data-pane="transcript"], [data-coding-strip-body="transcript"])
+	[data-transcript-scroller] [data-transcript-answer] {
+	/* Roam uses the same note row while streaming and before tool calls.
+	   Reserve the line from the first word but brand only final answers. */
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	column-gap: 8px;
+	&::before {
+		content: "";
+		grid-area: 1 / 1;
+		font: var(--semantic-typography-ui-secondary);
+		font-weight: 500;
+		color: var(--semantic-color-text-secondary);
+		block-size: 1lh;
+		margin-block-end: 4px;
+	}
+	&[data-transcript-answer="final"]::before {
+		content: "Pi" / "";
+		padding-inline-start: 24px;
+		background: url("./pi-mark.svg") no-repeat left center / 16px 16px;
+	}
+	&:dir(rtl)::before { background-position: right center; }
+	& > * { grid-column: 1 / -1; min-inline-size: 0; }
+	/* The native clock can wrap beside the name; its actions stay below
+	   the prose and both pieces keep the footer's arrival animation. */
+	& > [data-transcript-answer-foot] {
+		display: contents;
+		& > * { animation: inherit; }
+		& > time {
+			grid-area: 1 / 2;
+			justify-self: end;
+			text-align: end;
+			white-space: normal;
+			margin-block-end: 4px;
+		}
+		& > :not(time) {
+			grid-column: 1 / -1;
+			margin-block-start: inherit;
+			padding-block-end: inherit;
+		}
+	}
+	&[data-transcript-alone] [data-transcript-markdown] > :first-child {
+		padding-block-start: 0;
+	}
+}

@@ -6,7 +6,8 @@
     "plugins": [
       "./genui",
       "./sidebar",
-      "./annotation"
+      "./annotation",
+      "./appearance"
     ]
   }
 }

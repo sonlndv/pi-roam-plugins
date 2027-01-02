@@ -1,0 +1,14 @@
+{
+  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+  "name": "son.appearance",
+  "version": "0.16.8",
+  "title": "ThemUI",
+  "description": "Colors, fonts, Float tabs, private project tags, personal sections and owner-only device readings.",
+  "requires": [
+    "pi.chrome",
+    "pi.preferences",
+    "pi.coding",
+    "pi.environments"
+  ],
+  "default": "off"
+}

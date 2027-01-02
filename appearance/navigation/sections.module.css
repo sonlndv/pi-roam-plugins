@@ -1,0 +1,340 @@
+:global([data-chat-hidden]) {
+  display: none !important;
+}
+.organizer[data-chat-organizer] {
+  min-inline-size: var(--group-slot);
+  inline-size: var(--group-slot);
+  height: 100%;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  border-radius: var(--son-action-radius);
+  color: var(--semantic-color-text-secondary);
+  cursor: pointer;
+}
+.organizer[data-chat-organizer] svg,
+.header svg {
+  width: var(--semantic-dimension-size-icon, 18px);
+  height: var(--semantic-dimension-size-icon, 18px);
+  flex: none;
+}
+.menu svg {
+  width: var(--son-menu-icon);
+  height: var(--son-menu-icon);
+  flex: none;
+}
+:global([data-chat-header]) button[data-view-active] {
+  color: var(--semantic-color-text-primary);
+}
+.header {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin-block-start: var(--semantic-dimension-space-gap-small);
+  color: var(--semantic-color-text-secondary);
+  font: var(--semantic-typography-ui-primary);
+  flex-wrap: wrap;
+}
+.header > p {
+  display: none;
+  margin: 0;
+  flex-basis: 100%;
+  align-items: center;
+  min-block-size: var(--group-slot);
+  padding-inline: var(--rail-row-start) var(--rail-row-end);
+  font: var(--semantic-typography-ui-secondary);
+}
+.header[data-chat-empty] > p { display: flex; }
+.header[data-personal-section] h3 button {
+  padding-inline-start: var(--rail-row-start);
+  gap: 4px;
+  & svg { order: 1; width: 1em; height: 1em; }
+}
+.header button,
+.menu button {
+  align-items: center;
+  text-align: start;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font: inherit;
+}
+.header button {
+  display: flex;
+  gap: 8px;
+  min-height: var(--group-height, var(--semantic-dimension-size-x-large));
+  border-radius: var(--son-action-radius);
+}
+.header h3 {
+  margin: 0;
+  font: inherit;
+  min-width: 0;
+  flex: 1;
+}
+.header h3 button {
+  min-width: 0;
+  width: 100%;
+  padding-inline-start: calc(var(--rail-row-start) + var(--rail-depth, 0) * var(--rail-step, 0px));
+}
+.header h3 button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.header button[aria-haspopup] {
+  justify-content: center;
+  width: var(--group-slot, var(--semantic-dimension-size-x-large));
+  color: var(--semantic-color-text-secondary);
+}
+.header button[data-view-active] {
+  color: var(--semantic-color-text-primary);
+}
+.header [aria-expanded='false'] svg {
+  rotate: -90deg;
+}
+.header [aria-expanded='false']:dir(rtl) svg {
+  rotate: 90deg;
+}
+@media (hover: hover) {
+  .header button:hover,
+  .menu button:hover {
+    background: var(--semantic-color-background-fill-ghost-neutral-hover);
+  }
+}
+.menu button[aria-pressed="true"] {
+  font-weight: 600;
+  background: var(--son-thread-current);
+  box-shadow: var(--son-current-edge);
+}
+.menu button[aria-pressed="true"]:focus-visible {
+  outline-offset: -4px;
+}
+.header [aria-haspopup]:active,
+.organizer:active,
+.menu button:enabled:active {
+  background: var(--semantic-color-background-fill-ghost-neutral-active);
+}
+.header button:focus-visible,
+.menu :focus-visible {
+  outline: 2px solid var(--semantic-color-focus-ring);
+  outline-offset: -2px;
+}
+.menu[data-section-items] {
+  --son-menu-icon: var(--semantic-dimension-size-icon);
+  --son-menu-gap: var(--semantic-dimension-space-gap-medium);
+  --son-menu-inset: var(--semantic-dimension-space-padding-small);
+  --son-menu-row: var(--semantic-dimension-size-x-large);
+  color: var(--semantic-color-text-primary);
+  font: var(--semantic-typography-ui-primary);
+}
+/* The tick of a choice, as in the menus that sort and filter projects. */
+.menu button > span > svg { display: block; }
+/* The words are the menu. Their drawings stand back. */
+.menu button > svg { color: var(--semantic-color-text-secondary); }
+.menu button[data-danger],
+.menu button[data-danger] > svg { color: var(--semantic-color-text-negative, var(--semantic-color-text-primary)); }
+dialog.menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  box-sizing: border-box;
+  width: min(14rem, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+}
+.menu::backdrop {
+  background: transparent;
+}
+.menu button {
+  display: grid;
+  grid-template-columns: var(--son-menu-icon) minmax(0, 1fr) auto;
+  gap: var(--son-menu-gap);
+  min-height: var(--son-menu-row);
+  padding: 0 var(--son-menu-inset);
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: var(--son-action-radius);
+  overflow-wrap: anywhere;
+}
+/* Starts where the rows below it start. */
+.menu .label {
+  padding-block: 8px 4px;
+  color: var(--semantic-color-text-secondary);
+  font: var(--semantic-typography-ui-secondary);
+}
+.menu hr {
+  height: 1px;
+  border: 0;
+  background: transparent;
+  margin: 4px 0;
+}
+.menu form,
+.menu p {
+  padding: var(--son-menu-inset);
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.menu input {
+  font: inherit;
+  color: inherit;
+  background: var(--semantic-color-background-canvas);
+  border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  border-radius: var(--son-action-radius);
+  padding: var(--son-menu-inset);
+  box-sizing: border-box;
+  margin: var(--son-menu-inset) 0;
+  width: 100%;
+}
+.kept {
+  display: block;
+  margin-block-start: 4px;
+  color: var(--semantic-color-text-secondary);
+  font: var(--semantic-typography-ui-secondary);
+}
+.menu footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: var(--son-menu-gap);
+}
+.menu footer button {
+  width: auto;
+  display: block;
+}
+.menu footer button:last-child {
+  background: var(--semantic-color-background-fill-ghost-neutral-active);
+}
+.notice {
+  position: absolute;
+  z-index: 4;
+  inset-inline: 0;
+  top: 100%;
+  font: var(--semantic-typography-ui-secondary);
+  color: var(--semantic-color-text-primary);
+  background: var(--son-appearance-surface, var(--semantic-color-background-canvas));
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: var(--son-popup-radius);
+  padding: 8px;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+.header button[data-section-grip] {
+  cursor: grab;
+}
+.header[data-son-lifted] button[data-section-grip] {
+  cursor: grabbing;
+}
+.header button[data-section-grip],
+:global([data-coding-item][data-chat-drag] > div [data-coding-more]) {
+  touch-action: none;
+  user-select: none;
+}
+/* There a finger that does not rest first scrolls, also on a heading or the dots. */
+:global([data-coding-drawer-kept]) .header button[data-section-grip],
+:global([data-coding-drawer-kept] [data-coding-item][data-chat-drag] > div [data-coding-more]),
+:global([data-coding-drawer-kept] [data-son-project-grip-owner] > :first-child > button[data-coding-fold]) {
+  touch-action: auto;
+}
+/* In the phone's sidebar a held row is picked up by row-slide.ts. The phone would pick up its link, and show a menu for it. */
+@media (pointer: coarse) {
+  :global([data-coding-drawer-kept] a[data-coding-row]) { -webkit-user-drag: none; user-select: none; }
+  :global([data-coding-drawer-kept] :is([data-son-lifts] [data-chat-drag], [data-son-project-grip-owner]) > div > a[data-coding-row]) { -webkit-touch-callout: none; }
+}
+/* The row in the hand stands over the others, which slide apart where it will land. */
+:global([data-son-lifted]) {
+  position: relative;
+  z-index: 5;
+  background: color-mix(in srgb, var(--semantic-color-text-primary) 9%, var(--son-rail-surface));
+  border-radius: var(--son-popup-radius);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 24%);
+  transition: background-color .15s, box-shadow .15s;
+}
+/* During its own drag a browser leaves the mouse where the drag began, and would light up the row that slid there. */
+:global([data-son-sliding="live"] > :not([data-son-lifted])) { pointer-events: none; }
+:global([data-son-sliding="live"] > :not([data-son-lifted])) { transition: translate .22s cubic-bezier(.2, .8, .2, 1); }
+:global([data-son-sliding="land"] > *) { transition: translate .22s cubic-bezier(.2, .8, .2, 1); }
+/* A section without a free place between rows takes the chat as a whole. */
+:global([data-son-into]) {
+  background: color-mix(in srgb, var(--semantic-color-text-primary) 9%, transparent);
+  border-radius: var(--son-popup-radius);
+}
+@media (prefers-reduced-motion: reduce) {
+  :global([data-son-sliding] > *) { transition: none; }
+}
+/* Beside the mouse once a dragged link has left the sidebar. */
+:global([data-son-drag-label]) {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 10000;
+  max-inline-size: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--semantic-typography-ui-secondary);
+  color: var(--semantic-color-text-primary);
+  background: var(--son-appearance-surface, var(--semantic-color-background-canvas));
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: var(--son-popup-radius);
+  padding: 6px 10px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 24%);
+  pointer-events: none;
+}
+/* The rail follows Pi's rows, which grow only where touch comes first. What opens from it fits any touch screen. */
+@media (width < 48rem), (pointer: coarse) {
+  .header button,
+  .organizer[data-chat-organizer] {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .header button[aria-haspopup] {
+    width: 44px;
+  }
+}
+@media (width < 48rem), (any-pointer: coarse) {
+  .menu button {
+    min-width: 44px;
+  }
+  .menu input {
+    font-size: max(16px, 1rem);
+  }
+}
+@media (forced-colors: active) {
+  :global([data-son-lifted]),
+  :global([data-son-into]) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+.announce {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.organizer[data-chat-organizer] {
+  -webkit-tap-highlight-color: transparent;
+}
+.menu button:focus:not(:focus-visible) {
+  outline: none;
+}
+.menu button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* A centered Create form still identifies the row which opened it. */
+dialog.menu .source {
+  display: none;
+}
+dialog.menu[data-section-unanchored] .source {
+  display: block;
+  color: var(--semantic-color-text-secondary);
+  font: var(--semantic-typography-ui-secondary);
+  padding-block-end: 0;
+}

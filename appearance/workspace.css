@@ -1,0 +1,321 @@
+/* The icon already has half a 48px link on either side. Tighten only the
+   outer gutter. Pi positions the shared row inside the host span (physical
+   right even in RTL); the standalone bar must reserve the controls itself. */
+:root[data-son-appearance] [data-title-bar]:not([data-framed-bar]):has(> [data-title-bar-slot="end"] > a[data-account]) {
+	&[data-top-bar="row"] {
+		padding-right: var(--semantic-dimension-space-padding-x-small);
+	}
+	&[data-top-bar="desktop"]:dir(ltr) {
+		padding-right: max(var(--semantic-dimension-space-padding-x-small), 100% - var(--titlebar-area-x, 0px) - var(--titlebar-area-width, 100%));
+	}
+	&[data-top-bar="desktop"]:dir(rtl) {
+		padding-left: max(var(--semantic-dimension-space-padding-x-small), var(--titlebar-area-x, 0px));
+	}
+}
+
+/* The desktop title bar doesn't need the full account name. Keep Roam's
+   original link and accessible name; don't touch the phone avatar or Pi picker. */
+:where(:root[data-son-appearance]) [data-title-bar][data-top-bar]:not([data-top-bar="phone"]) > [data-title-bar-slot="end"] > a[data-account] {
+	@media (pointer: fine) {
+		min-block-size: 24px;
+	}
+	&:focus-visible {
+		outline: 2px solid var(--semantic-color-focus-ring);
+		outline-offset: -2px;
+	}
+	& > span { display: none; }
+	@media (forced-colors: none) { color: var(--semantic-color-text-secondary); }
+	&::before {
+		content: "";
+		flex: none;
+		inline-size: 1.25rem;
+		block-size: 1.25rem;
+		background: currentColor;
+		mask: url("./profile.svg") center / contain no-repeat;
+		@media (forced-colors: active) {
+			forced-color-adjust: none;
+			background: LinkText;
+		}
+	}
+}
+
+/* The composer field (including the 1lh scroll viewport) uses
+   ui-primary, independently of its controls and footer. Rebuild the shorthand
+   here: an inherited var() resolved at the root won't pick up local sizes. */
+:root:where([data-son-appearance])[data-son-appearance-text] :is([data-composer-field], [data-transcript-user]) {
+	--semantic-typography-ui-primary: 400 var(--son-chat) / 1.571429 var(--son-reading);
+}
+
+:root[data-son-appearance] [data-transcript-markdown] {
+	& :is(h1, h2, h3, h4, h5, h6) { text-wrap: balance; }
+	& :is(th, td) { padding-block: 0.25em; }
+}
+
+/* The Markdown prose context rebinds its own primary role. Keep its inline
+   code at the surrounding size and the native heading ratios (24/21/18 at
+   16px), without changing other prose surfaces, e.g. Markdown documents. */
+:root:where([data-son-appearance])[data-son-appearance-text] [data-transcript-markdown] {
+	--semantic-typography-prose-primary-font-family: var(--son-reading);
+	--semantic-typography-prose-secondary-font-family: var(--son-reading);
+	--semantic-typography-prose-primary-font-size: var(--son-chat);
+	--semantic-typography-prose-primary-line-height: 1.571429;
+	--semantic-typography-heading-app-4: 500 calc(1.5 * var(--son-chat)) / 1.333333 var(--son-reading);
+	--semantic-typography-heading-app-5: 500 calc(1.3125 * var(--son-chat)) / 1.333333 var(--son-reading);
+	--semantic-typography-heading-app-6: 550 calc(1.125 * var(--son-chat)) / 1.333333 var(--son-reading);
+}
+
+/* Keep group labels on a shared baseline without shrinking native touch targets. */
+:root[data-son-appearance] [data-son-grouped] :is(
+  [data-projects-toggle], [data-chat-header] h3 > button, [data-chat-group] button[aria-expanded], [data-project-pin-label], [data-coding-pinned-label],
+  [data-coding-archive-fold], [data-coding-things-group], [data-coding-things-fold]
+) {
+  @media (width >= 48rem) and (pointer: fine) {
+    font-size: var(--semantic-typography-ui-secondary-font-size);
+    line-height: 1.5rem;
+  }
+  @media (forced-colors: none) {
+    font-weight: 500;
+  }
+}
+
+/* Pi leaves the desktop menu in layout even when hidden. A project with no
+   metadata can keep its access mark at the edge, after that reserved space. */
+:root[data-son-appearance] [data-son-grouped] {
+  @media (hover: hover) and (pointer: fine) and (width >= 48rem) {
+    & :is([data-coding-item], [data-coding-pinned-item]) > div:has(> a:is([data-coding-row], [data-coding-thing])) {
+      padding-inline-end: var(--group-inset);
+    }
+    & [data-coding-item-of="place"] > div > a[data-coding-row] + span:has(> span > span:empty):not(:has(> span > [data-coding-status]:not(:empty))) > [data-coding-access] {
+      order: 1;
+      inline-size: var(--semantic-dimension-size-icon);
+      justify-content: center;
+      & > svg { inline-size: var(--semantic-dimension-size-icon-small); }
+    }
+  }
+  @media (width < 48rem), (pointer: coarse) {
+    & :is([data-coding-item], [data-coding-pinned-item]) [data-coding-more] {
+      justify-content: flex-end;
+      padding-inline-end: var(--group-inset);
+    }
+  }
+}
+
+:root[data-son-appearance] [data-coding-rail] {
+  --semantic-color-focus-halo: var(--son-inkline-action);
+  --semantic-color-focus-ring: var(--son-inkline-action);
+  & :is([data-coding-item-of="session"], [data-coding-pinned-item]) [data-coding-row]:not([aria-current]) [data-coding-row-name],
+  & [data-coding-item-of="place"] a[data-coding-thing]:not([aria-current]) [data-coding-row-name] {
+    color: color-mix(in srgb, var(--semantic-color-text-primary) 75%, var(--semantic-color-text-secondary));
+  }
+  & :is([data-coding-item], [data-coding-pinned-item]) > div:has(> a:focus-visible),
+  & [data-coding-more]:focus-visible {
+    outline: 2px solid var(--semantic-color-focus-ring);
+    outline-offset: -2px;
+  }
+}
+
+:root[data-son-appearance] [data-coding-rail] :is([data-coding-item], [data-coding-pinned-item]) > div:has(> a:is([data-coding-row], [data-coding-thing])) {
+  isolation: isolate;
+  background: transparent;
+  &::before,
+  & > a::before {
+    content: "";
+    position: absolute;
+    inset: 2px 0;
+    inset-inline-start: var(--son-thread-inset, 0px);
+    border-radius: var(--son-action-radius);
+    pointer-events: none;
+  }
+  &::before { z-index: -1; }
+  @media (hover: hover) {
+    &:hover::before {
+      background: var(--son-appearance-hover);
+    }
+  }
+  &:has(> a[aria-current="page"])::before {
+    background: var(--son-thread-current);
+    @media (forced-colors: active) { border: 2px solid Highlight; }
+  }
+}
+/* The static link's ::after is Pi's full-row hit area. Paint behind its
+   title without changing that target, the selection, or the sibling menu. */
+:root[data-son-appearance] [data-coding-rail] {
+  & :is([data-coding-item], [data-coding-pinned-item]) > div > a:is([data-coding-row], [data-coding-thing])::before,
+  & [data-coding-more]::after {
+    background: color-mix(in srgb, var(--semantic-color-text-primary) 12%, transparent);
+    opacity: 0;
+    transition: opacity var(--son-motion-press) var(--son-motion-ease);
+  }
+  /* Replace Elanor's coarse-pointer scale; keep its touch press signal. */
+  & [data-coding-more] {
+    scale: none;
+    transition: none;
+    &::after {
+      content: "";
+      position: absolute;
+      pointer-events: none;
+      inset: 3px;
+      border-radius: var(--son-action-radius);
+      z-index: -1;
+      background: color-mix(in srgb, var(--son-inkline-action) 24%, transparent);
+    }
+  }
+  & :is([data-coding-item], [data-coding-pinned-item]) > div > a:is([data-coding-row], [data-coding-thing]):active::before,
+  & [data-coding-more]:is(:active, [data-touch-press]):not(:disabled, [data-disabled])::after {
+    opacity: 1;
+    transition: none;
+  }
+}
+:root[data-son-appearance] [data-coding-rail] a[aria-current="page"] {
+  color: var(--semantic-color-text-primary);
+}
+@media (forced-colors: active) {
+  :root[data-son-appearance] [data-coding-rail] a[aria-current="page"] { text-decoration: underline; }
+}
+
+/* Standard's single-line ticker truncates the failure count on narrow panes.
+   Give a failed run a leading shape outside its scrolling text. The actual
+   count, accessible label, disclosure and Steps view remain Roam's. */
+:root[data-son-appearance] [data-transcript-activity]:has([data-semantic="negative"])::after {
+	content: "!" / "";
+	position: relative;
+	z-index: 1;
+	order: -1;
+	flex: none;
+	display: grid;
+	place-items: center;
+	inline-size: 1.2em;
+	block-size: 1.2em;
+	border: 1px solid currentColor;
+	border-radius: 50%;
+	color: var(--semantic-color-text-negative);
+	font-weight: 600;
+	line-height: 1;
+}
+
+/* During Try only, leave the measured bottom bar its own space. The frame
+   still controls the layout, title row, hit targets and pane scrolling. */
+:root[data-son-appearance][data-son-trial] [data-frame] {
+	max-block-size: calc(100dvh - var(--son-trial-height, 0px));
+}
+/* Leave room below the conversation to pan Pi's strip to the composer. */
+:root[data-son-appearance][data-son-trial] [data-coding-strip-body="transcript"] [data-transcript] {
+	min-block-size: min(4rem, 16dvh);
+}
+
+@media (forced-colors: none) {
+  :root[data-son-appearance] {
+    & [data-coding-rail] [data-coding-item-of="place"] > div > a[data-coding-row] {
+      font-weight: 500;
+      color: var(--semantic-color-text-primary);
+    }
+    & [data-coding-rail] a[aria-current="page"] {
+      font-weight: 600;
+    }
+    & [data-composer-field] {
+      --composer-radius: var(--son-popup-radius);
+    }
+    & [data-transcript-user="own"] > :first-child {
+      border-radius: var(--son-popup-radius);
+    }
+  }
+  :root[data-son-appearance] {
+    /* The sidebar, every tab bar and a phone's bars are the page; a line parts them. Pi's Mac app puts a title row of the
+       page's color over both the sidebar and the tabs, and an installed phone app shows the page behind the clock, so a
+       bar with a surface of its own ends in a step there. */
+    & :is([data-coding-sidebar], [data-coding-rail], [data-coding-rail-foot], [data-pane-tabs], [data-coding-strip]) {
+      background-color: var(--son-appearance-canvas);
+    }
+    /* Folded beside tabs in the first row, Pi paints the sidebar's corner as part of the tabs. */
+    & [data-coding-sidebar][data-collapsed][data-collapsed] { --band: var(--son-appearance-canvas); }
+    /* A phone's sidebar lies over the chat, so there it stands off the page. */
+    & [data-coding-drawer-kept], & [data-coding-drawer-kept] :is([data-coding-rail], [data-coding-rail-foot]) {
+      background-color: var(--son-rail-surface);
+    }
+    /* The menu of a row speaks up when the row is used. */
+    & [data-coding-rail] [data-coding-more] { color: var(--semantic-color-text-secondary); }
+    & :is([data-transcript-user], [data-transcript-markdown]) {
+      --semantic-color-background-fill-secondary: var(--son-content);
+    }
+    & [data-composer-field] {
+      --semantic-color-border-edge: light-dark(
+        var(--semantic-color-border-primary),
+        color-mix(in srgb, var(--son-appearance-text) 41%, var(--son-appearance-canvas))
+      );
+    }
+  }
+}
+
+/* The Pi mark opens Home. Creation should never read as a selected chat. */
+:where(:root[data-son-appearance]) [data-son-home-row] {display:contents;}
+:root[data-son-appearance] [data-coding-rail-actions] [data-son-home] {
+  --son-row-target: 44px;
+  font-weight: 600;
+  margin-block-end: 4px;
+  text-decoration: none;
+}
+:root[data-son-appearance] [data-coding-rail-actions] [data-son-home] svg {
+  inline-size: 20px;
+  block-size: 20px;
+}
+:root[data-son-appearance] [data-coding-rail-actions] [data-son-inbox-action][aria-pressed=true] {
+  color: var(--semantic-color-text-primary);
+  font-weight: 600;
+  background: var(--son-thread-current);
+  box-shadow: var(--son-current-edge);
+}
+/* Beside the chat the name stands level with the tabs, whose line stops at the sidebar. The row is as tall as Pi's tab:
+   a large control less the gap above it. What is missing to a 44px target lies below it, unpainted. */
+:root[data-son-appearance] [data-coding-sidebar]:not([data-collapsed]) [data-coding-rail-actions] [data-son-home] {
+  --son-name-row: calc(var(--semantic-dimension-size-large) - var(--semantic-dimension-space-padding-x-small));
+  --son-row-target: max(44px, var(--son-name-row));
+  box-sizing: border-box;
+  padding-block: 0;
+  border: 0 solid transparent;
+  border-block-end-width: max(0px, var(--son-row-target) - var(--son-name-row));
+  background-clip: padding-box;
+}
+/* With touch, a browser's first row is 44px. */
+@media (any-pointer: coarse) {
+  :root[data-son-appearance] [data-coding-sidebar][data-row-free]:not([data-collapsed]) [data-coding-rail-actions] [data-son-home] {
+    --son-name-row: calc(var(--app-title-row, 44px) - var(--semantic-dimension-space-padding-x-small));
+  }
+}
+:where(:root[data-son-appearance]) [data-son-inbox-count] {
+  color: light-dark(#8a4b00, #f2b66d);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding-inline-start: 6px;
+}
+@media (width < 48rem) {
+  :where(:root[data-son-appearance]) [data-coding-rail-actions] :is([data-son-home], [data-son-inbox-action], [data-coding-new], [data-coding-new-more]) {
+    min-block-size: var(--son-row-target);
+  }
+}
+:root[data-son-appearance] [data-coding-rail-actions] {
+  & :is([data-son-home], [data-coding-new], [data-command-menu-button], [data-son-inbox-action]) {
+    min-height: var(--son-row-target);
+    color: var(--semantic-color-text-primary);
+    border-radius: var(--son-action-radius);
+  }
+  & [data-coding-new] {
+    color: var(--son-inkline-action);
+    background: transparent;
+    font-weight: 500;
+    padding-inline-start: 14px;
+  }
+  & [data-coding-new] svg { color: var(--son-inkline-action); }
+  & :is([data-son-home], [data-son-inbox-action], [data-command-menu-button], [data-coding-new-more]):focus-visible {
+    outline: 2px solid var(--son-inkline-action);
+    outline-offset: -2px;
+  }
+  @media (width >= 48rem) and (pointer: fine) {
+    & :is([data-coding-new], [data-command-menu-button], [data-son-inbox-action]) {
+      font: var(--semantic-typography-ui-secondary);
+    }
+  }
+  @media (width < 48rem), (pointer: coarse) {
+    & [data-coding-new-more] { min-height: var(--son-row-target); }
+    & [data-coding-new] { padding-inline-start: 8px; }
+  }
+}

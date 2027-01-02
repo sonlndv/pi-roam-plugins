@@ -1,0 +1,207 @@
+/* Pi also marks the phone search drawer and the body of the location sheet. */
+:root[data-son-appearance] :is(
+  [data-suggestions], [data-figure-detail], [data-path-found], [data-composer-more-popup],
+  [data-command-menu][role="dialog"]:not(:has(> [data-command-handle])),
+  [data-sessions-where-popup][role="dialog"], [data-coding-things-popup], [data-coding-elevated-popup]
+) {
+  background: var(--semantic-color-background-surface);
+  border: 1px solid var(--semantic-color-border-edge);
+  border-radius: var(--son-popup-radius);
+  box-shadow: var(--semantic-shadow-popup);
+}
+
+/* Native action popups only. Add view and New also mark content inside phone
+   sheets; role distinguishes the anchored menu. Files marks its folder items
+   rather than the portalled popup. */
+:root[data-son-appearance] :is(
+  [data-appearance-menu], [data-project-popup],
+  [role="menu"]:is(
+    [data-coding-menu], [data-coding-context-menu],
+    [data-pane-menu], [data-coding-add-menu], [data-coding-new-menu], [data-coding-inbox-menu],
+    [data-composer-send-menu], [data-command-more-popup], [data-keys-tools-popup],
+    [data-things-row-menu], [data-files-file-menu], [data-files-viewer-menu],
+    [data-corner-popup], [data-terminals-menu], [data-terminals-new-menu],
+    :where(:has(> [data-files-working-folder], > [data-files-upload-here]))
+  )
+) {
+  --son-menu-row: var(--son-row-target);
+  --son-menu-inset: 8px;
+  --son-menu-gap: var(--semantic-dimension-space-control-padding-inline-x-small);
+  --son-menu-icon: var(--semantic-dimension-size-icon);
+  --semantic-color-focus-halo: var(--semantic-color-text-primary);
+  --semantic-color-focus-ring: var(--semantic-color-text-secondary);
+  box-sizing: border-box;
+  background: var(--semantic-color-background-surface);
+  color: var(--semantic-color-text-primary);
+  font: var(--semantic-typography-ui-secondary);
+  border: 1px solid var(--semantic-color-border-edge);
+  box-shadow: var(--semantic-shadow-popup);
+  border-radius: var(--son-popup-radius);
+  padding: 4px;
+  &[role="menu"] :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]) {
+    border-radius: var(--son-action-radius);
+    min-block-size: var(--son-menu-row);
+    padding-inline: var(--son-menu-inset);
+    &:focus-visible {
+      outline: 2px solid var(--son-inkline-action);
+      outline-offset: -2px;
+    }
+  }
+  /* A step of space, not a rule, sets the last acts apart, as in the sheet. */
+  @media (forced-colors: none) {
+    & [role="separator"] { background: transparent; border-color: transparent; margin-block: 4px; }
+  }
+  @media (width < 48rem), (any-pointer: coarse) {
+    font: var(--semantic-typography-ui-primary);
+  }
+}
+:root[data-son-appearance] :is([role="menu"]:is([data-coding-menu], [data-coding-context-menu]), [data-project-popup]) {
+  min-inline-size: min(13rem, var(--available-width, calc(100vw - 20px)));
+}
+/* The words are the menu. Their drawings stand back, except the red one. */
+:root[data-son-appearance] :is([data-coding-menu], [data-coding-context-menu], [data-project-popup], [data-coding-menu-sheet], [data-appearance-menu])
+  :is([role="menuitem"], [data-coding-action]):not([data-semantic="negative"], [data-tone="danger"], [data-tone="danger"] *) > :is(svg, span:first-child:has(> svg)) {
+  color: var(--semantic-color-text-secondary);
+}
+/* The contiguous tab list has no inline frame padding. */
+:root[data-son-appearance] [data-pane-menu][role="menu"] {
+  padding-inline: 0;
+  --son-menu-inset: 12px;
+}
+/* Search keeps focus in the input. The active result needs more than a subtle fill. */
+:root[data-son-appearance] [data-command-menu] :is([data-command-row], [data-search-hit])[data-highlighted] {
+  outline: 2px solid var(--son-inkline-action);
+  outline-offset: -2px;
+}
+@media (width >= 48rem) {
+  :root[data-son-appearance] [data-device-panel] {
+    background: var(--semantic-color-background-surface);
+    box-shadow: var(--semantic-shadow-popup);
+    border-radius: var(--son-popup-radius);
+  }
+}
+
+/* Pi portals the picker. Keep the same presentation until the closing frame,
+   but leave provider administration and the native model sheet alone. */
+:root[data-son-appearance]:is(
+  :has([data-model-picker]),
+  :has([data-composer-field]):not(:has(
+    :is([data-providers-model-trigger], [data-providers-thinking]):not(:is([data-composer-field], [data-composer-footer]) *)
+  ))
+) :is([data-providers-models][role="dialog"], [data-providers-levels]) {
+  background: var(--semantic-color-background-surface);
+  border: 1px solid var(--semantic-color-border-edge);
+  border-radius: var(--son-popup-radius);
+  box-shadow: var(--semantic-shadow-popup);
+  transform: none;
+  transition: none;
+  /* Pi draws a second edge inside this one. */
+  &::after { border-color: transparent; }
+  @media (prefers-reduced-motion: no-preference) {
+    transition: opacity var(--son-motion-press) ease-out;
+  }
+
+  &[data-providers-models][data-side="top"] {
+    --son-picker-room: calc(var(--available-height) - env(safe-area-inset-top, 0px));
+    min-block-size: min(var(--searchable-dropdown-popup-block-size), var(--son-picker-room));
+    max-block-size: var(--son-picker-room);
+  }
+  /* Only the combined touch picker has inline Thinking buttons. Let the
+     dialog scroll too if search, one model and the buttons cannot fit. */
+  &[data-providers-models]:has(> fieldset [data-providers-level]) {
+    inline-size: min(23rem, var(--available-width));
+    min-inline-size: 0;
+    overflow-y: auto;
+    reading-flow: flex-visual;
+    & > [role="listbox"]:not([data-empty]) { min-block-size: 90px; }
+    & > fieldset {
+      order: 1;
+      min-inline-size: 0;
+      padding: 4px;
+      border: none;
+      & > p {
+        padding: 4px 12px;
+        color: var(--semantic-color-text-secondary);
+        font: var(--semantic-typography-ui-secondary);
+      }
+      & > div { gap: 4px; }
+      & [data-providers-level] {
+        flex: 1 0 max(30%, 4.7em);
+        color: var(--semantic-color-text-primary);
+        border: 1px solid transparent;
+        /* The chosen level is set as the chosen tab is: ink, weight and a line under the word. */
+        &[aria-pressed="true"] {
+          text-decoration: underline 1px;
+          text-underline-offset: .4em;
+          @media (forced-colors: active) { border-color: Highlight; }
+        }
+      }
+    }
+  }
+
+  & > [role="group"] {
+    min-block-size: 46px;
+    padding: 0 14px;
+    &:focus-within { border-color: var(--semantic-color-focus-ring); }
+  }
+  & [data-providers-search] {
+    min-block-size: 44px;
+    caret-color: var(--son-inkline-action);
+  }
+  & [role="listbox"]:not([data-empty]) {
+    padding: 4px;
+    scroll-padding-block: 4px;
+  }
+  & [data-providers-group] > [aria-hidden="true"] {
+    padding: 4px 12px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  /* Search removes group headings. Retain the provider there and for competing providers. */
+  & [data-providers-model] > span:first-child {
+    min-inline-size: 0;
+    flex-shrink: 0;
+    max-inline-size: 40%;
+    overflow-wrap: anywhere;
+  }
+  & [data-providers-group]:only-child [data-providers-model] > span:first-child {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  & [data-providers-check] { color: var(--son-inkline-action); }
+  & [role="status"]:not(:empty) { padding: 16px 15px; line-height: 1.4; }
+  & :is([data-providers-model], [data-providers-level]):not(:disabled, [aria-disabled="true"], [data-disabled]) {
+    min-block-size: 44px;
+    border-radius: var(--son-action-radius);
+    cursor: pointer;
+    &[role="option"] { padding: 8px 12px; line-height: 1.35; }
+    &[aria-pressed] { min-inline-size: 44px; }
+    &:is([data-highlighted], :focus-visible) {
+      outline: 2px solid var(--semantic-color-focus-ring);
+      outline-offset: -2px;
+    }
+    @media (forced-colors: none) {
+      &[data-highlighted] { background: var(--semantic-color-background-fill-ghost-neutral-hover); }
+      /* Pi edges the chosen level in its own blue, next to the chosen accent. */
+      &[data-providers-level] { box-shadow: none; }
+      &:is([data-selected], [aria-pressed="true"]) {
+        background: var(--son-thread-current);
+        font-weight: 600;
+      }
+      &:active { background: var(--semantic-color-background-fill-ghost-neutral-active); }
+    }
+  }
+}
+
+/* A sheet with a handle lies on top of the page (a window fills the screen and needs no edge): it has the face of every floating thing, a top edge that
+   can be seen in the dark, and it takes the light from what is behind it. */
+@media (forced-colors: none) {
+  :root[data-son-appearance] [data-swipe-direction="down"]:has(> [data-things-drawer-handle]) {
+    background-color: var(--son-appearance-surface);
+    border-color: var(--semantic-color-border-primary) transparent transparent;
+    box-shadow: 0 -8px 48px light-dark(rgb(0 0 0 / .14), rgb(0 0 0 / .8));
+  }
+}

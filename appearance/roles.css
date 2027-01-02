@@ -1,0 +1,110 @@
+:root[data-son-appearance] {
+	/* Two corners: 6px for what you press, 10px for what holds words. 10 = 6 + the 4px between them. */
+	--son-action-radius: 6px;
+	--son-popup-radius: 10px;
+	--son-tab-line: inset 0 -1px currentColor;
+	/* Where you are is a tint and a heavier word in every list, without a bar beside it. */
+	--son-current-edge: none;
+	/* Switched off is always one clear step below the quiet ink that can still be pressed. */
+	--son-off-ink: GrayText;
+	--son-row-target: 34px;
+	@media (width < 48rem), (any-pointer: coarse) {
+		--son-row-target: 44px;
+	}
+}
+
+@media (forced-colors: none) {
+	html:root[data-son-appearance] {
+		--semantic-color-border-primary: var(--son-appearance-edge);
+		--semantic-color-border-secondary: var(--son-appearance-border);
+		--semantic-color-background-canvas: var(--son-appearance-canvas);
+		--semantic-color-background-surface: var(--son-appearance-surface);
+		--semantic-color-text-primary: var(--son-appearance-text);
+		color: var(--son-appearance-text);
+		--semantic-color-text-secondary: var(--son-appearance-muted);
+		--son-off-ink: color-mix(in srgb, var(--son-appearance-text) 50%, var(--son-appearance-canvas));
+		--semantic-color-text-on-secondary-fill: var(--son-appearance-muted);
+		--semantic-color-background-activity: var(--son-appearance-hover);
+		--semantic-color-background-fill-ghost-hover: var(--son-appearance-hover);
+		--semantic-color-background-fill-ghost-active: var(--son-appearance-active);
+		--semantic-color-background-fill-ghost-neutral-hover: var(--son-appearance-hover);
+		--semantic-color-background-fill-ghost-neutral-active: var(--son-appearance-active);
+		--semantic-color-background-fill-secondary: var(--son-appearance-surface);
+		--semantic-color-background-fill-secondary-hover: var(--son-appearance-hover);
+		--semantic-color-background-fill-secondary-active: var(--son-appearance-active);
+		--semantic-color-icon-secondary: var(--son-appearance-muted);
+	}
+
+	/* Normal accent roles, not semantic positive, negative or information roles. */
+	html:root[data-son-appearance] {
+		--semantic-color-text-link: var(--son-appearance-accent);
+		--semantic-color-focus-ring: var(--son-appearance-accent);
+		--semantic-color-focus-halo: var(--son-appearance-accent);
+		--semantic-color-background-fill-primary: var(--son-appearance-fill);
+		--semantic-color-background-fill-primary-hover: var(--son-appearance-fill-hover);
+		--semantic-color-background-fill-primary-active: var(--son-appearance-fill-active);
+		--semantic-color-background-fill-selected: var(--son-appearance-fill);
+		--semantic-color-background-fill-selected-hover: var(--son-appearance-fill-hover);
+		--semantic-color-background-fill-selected-active: var(--son-appearance-fill-active);
+		--semantic-color-icon-on-primary-fill: var(--son-inkline-on-action);
+		--semantic-color-icon-on-selected-fill: var(--son-inkline-on-action);
+		--semantic-color-text-on-primary-fill: var(--son-inkline-on-action);
+		--semantic-color-background-switch-selected: var(--son-appearance-accent);
+	}
+
+	:root[data-son-appearance] [data-coding-session-time] {
+		color: var(--semantic-color-text-secondary);
+	}
+
+	/* A sheet takes focus when it opens, but it is not a control. A ring round the whole window says nothing. */
+	:root[data-son-appearance] [data-sheet-frame][role="dialog"]:focus-visible {
+		outline: none;
+	}
+
+	/* The selected row is darker than the rail, too dark for secondary text in light Continuity. */
+	:root[data-son-appearance] a[aria-current="page"] ~ [data-coding-session-time],
+	:root[data-son-appearance] a[aria-current="page"] ~ * [data-coding-session-time] {
+		color: color-mix(in srgb, var(--semantic-color-text-primary) 25%, var(--semantic-color-text-secondary));
+	}
+
+	/* Danger fills keep their own contrast pair, even with a pale primary accent. */
+	:root[data-son-appearance] [data-hierarchy="primary"][data-semantic="negative"] {
+		--semantic-color-text-on-primary-fill: #fff;
+		--semantic-color-icon-on-primary-fill: #fff;
+	}
+}
+
+:root[data-son-appearance] {
+	--son-appearance-geist-ui: "Roam Geist", "Roam Noto Sans", var(--primitive-font-family-sans-serif);
+}
+
+:root:where([data-son-appearance])[data-son-appearance-ui="geist"] {
+	--semantic-font-family-ui: var(--son-appearance-geist-ui);
+}
+
+/* Plain form controls otherwise use the browser face. A reset-layer default
+   lets components with their own typography (including code editors) win. */
+@layer reset {
+	:where(:root[data-son-appearance][data-son-appearance-interface] :is(button, input, select, textarea, option):not([data-terminals-pane] *)) {
+		font-family: inherit;
+	}
+}
+
+:root:where([data-son-appearance])[data-son-appearance-code="geist-mono"] {
+	--semantic-font-family-code: "Roam Geist Mono", var(--primitive-font-family-mono);
+}
+
+/* Pi Roam 1.11: the desktop rail, tabs and activity use the secondary UI
+   role. Preserve the larger primary role (also used for phone navigation),
+   smaller metadata and the host's own unitless leading. Keep layout tokens,
+   the root font and the browser's zoom alone. */
+:root:where([data-son-appearance])[data-son-appearance-uisize] {
+	--semantic-typography-ui-secondary-font-size: var(--son-ui-size);
+	--semantic-typography-ui-primary-font-size: calc(var(--son-ui-size) + .125rem);
+	--semantic-typography-ui-label-font-size: var(--semantic-typography-ui-primary-font-size);
+	--semantic-typography-ui-tertiary-font-size: max(.6875rem, var(--son-ui-size) - .125rem);
+}
+:root:where([data-son-appearance])[data-son-appearance-codesize] {
+	--semantic-typography-code-primary-font-size: var(--son-code-size);
+	--semantic-typography-code-secondary-font-size: var(--son-code-size);
+}

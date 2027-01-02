@@ -1,0 +1,316 @@
+/* Messages sets system-ui on initials and the reply button next to the
+   timestamp. That button has no data-replies attribute until the first reply. */
+:root:where([data-son-appearance])[data-son-appearance-interface] [data-son-inbox] :is(span[data-person], article[data-mine] :has(> time) > button) {
+	font-family: var(--semantic-font-family-ui);
+}
+
+/* Roam measures the initial grid and theme in the pane BEFORE a terminal
+   exists (pane-controls.ts: cellsFor and schemeOf). Keep those probes and
+   the eventual renderer on the same tokens, including during Try: Pi's own
+   type and ink, on the page's color, so the program's colors are solved for
+   the surface a person sees. */
+:root:where([data-son-appearance])[data-son-appearance-monospace] [data-terminals-pane] {
+	--semantic-font-family-code: var(--primitive-font-family-mono);
+	--semantic-typography-code-secondary: 400 var(--primitive-dimension-font-size-300) / var(--primitive-number-line-height-300) var(--semantic-font-family-code);
+}
+
+@media (forced-colors: none) {
+	:root[data-son-appearance] [data-terminals-pane] {
+		--semantic-color-background-canvas: var(--son-appearance-canvas);
+		--semantic-color-text-primary: light-dark(var(--primitive-color-black), var(--primitive-color-white));
+	}
+	/* The screen is the pane, not a box in it. It paints nothing of its own, so an
+	   open terminal follows a new palette at once. */
+	:root[data-son-appearance] [data-terminal] > :first-child { background: transparent; }
+}
+/* Without a box to sit in, the output starts where the status line under it does. Moved, not resized: the program
+   keeps its columns. A phone's pane has no margin to move into. */
+@media (width >= 48rem) {
+	:root[data-son-appearance] [data-terminal] > :first-child { inset-inline-start: calc(-1 * var(--semantic-dimension-space-padding-x-small)); }
+}
+
+/* Automation is an optional header section. Match the Search/Inbox trigger
+   and reuse the rail's title and metadata roles without switching its rows. */
+:root[data-son-appearance] [data-coding-rail-actions] {
+	&:has(> [data-automation-action]) { container: son-automation-controls / inline-size; }
+	& [data-automation-action] {
+		min-block-size: var(--son-row-target);
+		color: var(--semantic-color-text-primary);
+		border-radius: var(--son-action-radius);
+		& > span:nth-child(2) {
+			min-inline-size: 0;
+			white-space: normal;
+			overflow-wrap: anywhere;
+			text-align: start;
+		}
+		/* At extreme text sizes the two icons leave too little room for the
+		   translated label. Keep both inside the same target, above the title. */
+		@container son-automation-controls (inline-size < 10rem) {
+			padding-inline-end: 4px;
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) max-content;
+			gap: .125rem .25rem;
+			& > span:first-child { grid-column: 1; grid-row: 1; justify-self: start; }
+			& > span:last-child { grid-column: 2; grid-row: 1; }
+			& > span:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+		}
+		&:focus-visible {
+			outline: 2px solid var(--semantic-color-focus-ring);
+			outline-offset: -2px;
+		}
+		&[aria-expanded=true] > span:last-child svg { color: var(--son-inkline-action); }
+		@media (width >= 48rem) and (pointer: fine) {
+			font: var(--semantic-typography-ui-secondary);
+		}
+	}
+	& [data-automation-row] {
+		& a {
+			display: flex;
+			position: relative;
+			min-block-size: var(--son-row-target);
+			block-size: auto;
+			padding: .375rem 0;
+			padding-inline-start: 58px;
+			border-radius: var(--son-action-radius);
+			color: var(--semantic-color-text-primary);
+			opacity: 1 !important;
+			@media (hover: hover) {
+				&:hover { background: var(--semantic-color-background-fill-ghost-neutral-hover); }
+			}
+		}
+		& a::before {
+			content: "";
+			position: absolute;
+			inset-inline-start: 42px;
+			inset-block: 0;
+			border-inline-start: 1px solid var(--semantic-color-border-secondary);
+			pointer-events: none;
+		}
+		& a > span:first-child[aria-hidden="true"] { display: none; }
+		& a > span:has(> [data-automation-when]) {
+			display: grid;
+			min-inline-size: 0;
+			grid-template-columns: minmax(0, 1fr);
+			gap: .125rem;
+			white-space: normal;
+			& > span:first-child {
+				font: var(--semantic-typography-ui-secondary);
+				@media (width < 48rem), (any-pointer: coarse) {
+					font: var(--semantic-typography-ui-primary);
+				}
+				white-space: normal !important;
+				overflow-wrap: anywhere;
+				display: -webkit-box;
+				-webkit-box-orient: vertical;
+				-webkit-line-clamp: 2;
+			}
+		}
+		& [data-automation-when] {
+			font: var(--semantic-typography-ui-tertiary);
+			padding: 0 !important;
+			margin: 0 !important;
+			opacity: 1 !important;
+			color: var(--semantic-color-text-secondary);
+			white-space: normal;
+		}
+		& [data-automation-manage] {
+			color: var(--semantic-color-text-secondary);
+			min-inline-size: var(--son-row-target);
+			min-block-size: var(--son-row-target);
+			margin-inline-end: 2px;
+		}
+		@media (width < 48rem), (any-pointer: coarse) {
+			& a { padding-inline-start: 48px; }
+			& a::before { inset-inline-start: 36px; }
+			& [data-automation-manage] { margin: 0; }
+		}
+	}
+}
+
+/* Adaptive actions in Pi sheets, rail sections, request cards and pane headers.
+   Do not reset plain controls, menus, toolbars or embedded content. */
+:root[data-son-appearance] {
+	--son-action-size: 36px;
+	@media (width < 48rem), (any-pointer: coarse) {
+		--son-action-size: 44px;
+	}
+
+	& :where([data-sheet-frame], main [data-reveal-border] form:has(input[type="radio"]))
+		:is(button, a):where([data-hierarchy][data-semantic])[data-density="default"]:not(
+			[data-icon-button], :is([role="toolbar"], [role="menu"], [role="menubar"], [role="listbox"], [contenteditable]) *
+		) {
+		min-block-size: var(--son-action-size);
+		min-inline-size: var(--son-action-size);
+		border-radius: var(--son-action-radius);
+		&:focus-visible {
+			outline: 2px solid var(--semantic-color-focus-ring);
+			outline-offset: -2px;
+			&:where([data-hierarchy="primary"]) {
+				outline-color: currentColor;
+				outline-offset: -4px;
+			}
+		}
+		max-inline-size: 100%;
+		white-space: normal;
+		overflow-wrap: anywhere;
+		&:is([data-sheet-frame] button):not(:disabled, [aria-disabled="true"], [aria-busy="true"], [data-disabled]) {
+			transition: background-color var(--son-motion-press) var(--son-motion-ease);
+			&:is(:active, [data-touch-press]) { transition-duration: 0s; }
+		}
+	}
+
+	& [data-sheet-frame] [data-sheet-close],
+	& [data-coding-rail-actions] > button[data-hierarchy][data-density="default"],
+	& [data-coding-section] [role="group"] > div:first-child > button[data-icon-button],
+	& [data-coding-header-item] > [data-icon-button],
+	& main [data-reveal-border] form label:has(input[type="radio"]):not(
+			:is([role="toolbar"], [role="menu"], [role="menubar"], [role="listbox"], [contenteditable]) *
+		),
+	& [data-coding-view] section[aria-label] > h3 > button[aria-expanded],
+	& [data-coding-view] > * > :first-child:has(> h2) > button[data-hierarchy],
+	& main [data-command-scope] :where(div:first-child:has(> span > :is(h1, h2))) ~ [data-icon-button],
+	& main [data-command-scope] :where(span:has(> :is(h1, h2))) > a[aria-label]:has(> svg):not(:has(> :not(svg))) {
+		min-block-size: var(--son-action-size);
+		min-inline-size: var(--son-action-size);
+		border-radius: var(--son-action-radius);
+
+		&:focus-visible {
+			outline: 2px solid var(--semantic-color-focus-ring);
+			outline-offset: -2px;
+		}
+	}
+
+	/* Let a drawer's close action wrap rather than displacing the heading. */
+	& [data-sheet-frame="drawer"] > :first-child:has(> :is(h1, h2)):has(> [data-sheet-close]) {
+		flex-wrap: wrap;
+		& > :is(h1, h2):first-child {
+			max-inline-size: 100%;
+			overflow-wrap: anywhere;
+		}
+		& > [data-sheet-close] { margin-inline-start: auto; }
+	}
+
+	& main [data-command-scope] :where(span:has(> :is(h1, h2))) > a[aria-label]:has(> svg):not(:has(> :not(svg))) {
+		display: inline-flex;
+		justify-content: center;
+		align-items: center;
+	}
+	& main [data-command-scope] span:has(> :is(h1, h2)) + span > a:only-child {
+		display: flex;
+		align-items: center;
+		min-block-size: var(--son-action-size);
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+
+	/* Give a lone pane name room without changing the close target. */
+	& [data-coding-strip-views] > [data-coding-chip]:only-child {
+		max-inline-size: 12rem;
+	}
+
+	& :is(main, [data-sheet-frame]) [role="tablist"][data-orientation="horizontal"]:not(
+		[data-coding-strip], [data-pane-tabs], [data-coding-strip] *, [data-pane-tabs] *, [role="toolbar"] *
+	):has(> button[role="tab"][data-orientation]) {
+		column-gap: 6px;
+		min-inline-size: 0;
+		overflow-x: auto;
+		overscroll-behavior-inline: contain;
+		scrollbar-width: thin;
+
+		/* The Coordinator removes the native list border. Draw Elanor's indicator
+		   and hover line inside the tab strip, not below its scrollport. */
+		&:where([data-coordinator-screen] *):has(> button[data-coordinator-tab]) {
+			& > span[role="presentation"][data-orientation="horizontal"],
+			& > button[data-coordinator-tab]::after {
+				inset-block-end: 0;
+			}
+
+			/* A counter can wrap under Threads. Let that tab use the whole scrollport,
+			   rather than the 56% cap that can force another line inside the badge. */
+			& > button[role="tab"][data-coordinator-tab="threads"]:has(> span[data-coordinator-waiting]) {
+				max-inline-size: 100%;
+			}
+		}
+
+		& > button[role="tab"][data-orientation], & + button[data-icon-button] {
+			min-block-size: var(--son-action-size);
+			min-inline-size: var(--son-action-size);
+			border-radius: var(--son-action-radius);
+			&:focus-visible {
+				outline: 2px solid var(--semantic-color-focus-ring);
+				outline-offset: -2px;
+			}
+		}
+
+		& > button[role="tab"][data-orientation] {
+			flex-shrink: 0;
+			/* Changing weight after keyboard focus can push the last tab out of view. */
+			font-weight: 600;
+			margin-inline: 0;
+			padding-inline: 5px;
+			max-inline-size: 100%;
+			overflow-wrap: anywhere;
+			scroll-margin-inline: 4px;
+			/* Let a badge drop beneath its label without containing the strip's intrinsic width. */
+			&:has(> span[role="img"][aria-label]) {
+				max-inline-size: 56%;
+				white-space: normal;
+			}
+			@media (forced-colors: active) {
+				&[aria-selected="true"] { border-block-end: 2px solid Highlight; }
+			}
+			&[aria-selected="true"]:not([aria-disabled="true"], :disabled) {
+				color: var(--semantic-color-text-primary);
+				box-shadow: var(--son-tab-line);
+			}
+		}
+	}
+
+	/* A compact strip at the start of a Coding view, known by one choice that is on beside one that is off: reserve
+	   space for its trailing tools. Wrap the choices at larger text sizes on phones.
+	   The :where() repeats the ancestors so Chromium does not test :has() on
+	   every first child, which would restyle the page on any DOM change. */
+	& [data-coding-view] > * > :first-child:not([role="toolbar"]):where([data-coding-view] > * > *):has(
+		> :not([role="toolbar"]) > button[data-density="compact"][aria-pressed="true"]
+	):has(> :not([role="toolbar"]) > button[data-density="compact"][aria-pressed="false"]) {
+		gap: 2px;
+		padding-inline: 4px;
+		& :is(button[data-icon-button], button[data-hierarchy][data-density="compact"][aria-pressed]):not([role="toolbar"] *, [role="menu"] *) {
+			min-inline-size: var(--son-action-size);
+			min-block-size: var(--son-action-size);
+			border-radius: var(--son-action-radius);
+			&:focus-visible {
+				outline: 2px solid var(--semantic-color-focus-ring);
+				outline-offset: -2px;
+			}
+		}
+		& > :first-child {
+			flex: 1 1 auto;
+			min-inline-size: 0;
+			overflow-x: auto;
+			overscroll-behavior-inline: contain;
+			container: son-switches / inline-size;
+			scrollbar-width: thin;
+			@media (width < 48rem) { flex-wrap: wrap; gap: 2px; }
+			& > button[data-density="compact"][aria-pressed] {
+				flex-shrink: 0;
+				font: var(--semantic-typography-ui-secondary);
+				&[aria-pressed="true"]:not([aria-disabled="true"], :disabled) {
+					color: var(--semantic-color-text-primary);
+					font-weight: 600;
+					box-shadow: var(--son-tab-line);
+					&:not(:active, [data-touch-press]) { background-color: transparent; }
+				}
+				@media (forced-colors: active) {
+					&[aria-pressed="true"] { border-block-end: 2px solid Highlight; }
+				}
+				@container son-switches (width < 15.5rem) { padding-inline: 3px; }
+			}
+		}
+		& + div > div:has(> input[type="text"][placeholder]):not(:has(> :not(input))),
+		& + div > div > input[type="text"][placeholder]:only-child {
+			min-block-size: var(--son-action-size);
+			border-radius: var(--son-action-radius);
+		}
+	}
+}

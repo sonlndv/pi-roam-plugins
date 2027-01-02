@@ -1,0 +1,228 @@
+/* Leave Roam's text inset, placeholder, line metrics and scroll cap together.
+   Only the space around the native prompt and action row changes. */
+:root[data-son-appearance] [data-composer-field] {
+  /* Roam's touch press otherwise scales the entire editor, including the caret. */
+  scale: none;
+  transition: none;
+  padding-block: 6px;
+  row-gap: 6px;
+
+  & > :has(> [data-composer-attach]) { padding-inline: 2px; }
+
+  @media (width < 48rem), (any-pointer: coarse) {
+    & > :has(> [data-composer-attach]) { padding-inline: 0; }
+    & > :has(> [data-composer-attach]) > :has(> [data-providers-model-trigger]) {
+      max-inline-size: min(10rem, 50cqi);
+    }
+  }
+
+  & :is([data-composer-attach], [data-composer-send], [data-composer-queue], [data-composer-stop]) {
+    min-inline-size: var(--son-row-target);
+    min-block-size: var(--son-row-target);
+    border-radius: var(--son-action-radius);
+    scale: none;
+    transition: none;
+
+    /* Keep the hit area and status colors instantaneous. Ease only the icon back. */
+    @media (prefers-reduced-motion: no-preference) {
+      &:enabled:not([aria-disabled=true]) svg {
+        transition: scale var(--son-motion-press) var(--son-motion-ease);
+      }
+      &:enabled:not([aria-disabled=true]):is(:active, [data-touch-press]) svg {
+        scale: .9;
+        transition: none;
+      }
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--son-inkline-action);
+      outline-offset: 2px;
+    }
+  }
+
+  /* One line in the accent, and the caret. On a computer the field has the focus almost always, so it must not shout. */
+  &:has([data-message]:focus-visible) {
+    border-color: var(--son-inkline-action);
+    @media (forced-colors: active) {
+      outline: 1px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+}
+
+:root[data-son-appearance] :is([data-composer-footer], [data-composer-field]) {
+  & [data-providers-model-trigger] { font-weight: 500; }
+  & :is([data-providers-model-trigger], [data-providers-thinking], [data-sessions-location], [data-sessions-where], [data-figure]):focus-visible {
+    outline: 2px solid var(--semantic-color-focus-ring);
+    outline-offset: -2px;
+    border-radius: var(--son-action-radius);
+  }
+}
+
+:root[data-son-appearance] [data-composer-figures] {
+  & [data-figure-value] { font-variant-numeric: tabular-nums; }
+  @container (inline-size < 17rem) {
+    & [data-figure="context"] > [role="meter"] { max-inline-size: 48px; }
+  }
+  @media (forced-colors: none) {
+    & [data-figure="context"] > [role="meter"][data-semantic="neutral"] > span:first-child {
+      background-color: light-dark(
+        color-mix(in srgb, var(--semantic-color-text-primary) 52%, var(--semantic-color-background-canvas)),
+        color-mix(in srgb, var(--semantic-color-text-primary) 40%, var(--semantic-color-background-canvas))
+      );
+      border-radius: 2px;
+      & > span { background-color: var(--semantic-color-text-primary); }
+    }
+  }
+}
+
+/* Pi still owns the accessible description, tooltip and location picker. */
+:root[data-son-appearance] [data-composer-footer][data-son-host]
+  button:is([data-sessions-location], [data-sessions-where])[aria-describedby]:has(> span[id]) {
+  & > span[id] { display: none; }
+  &::before {
+    content: var(--son-host);
+    order: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    unicode-bidi: isolate;
+  }
+}
+
+@media (pointer: fine) and (hover: hover) {
+  :root[data-son-appearance] [data-composer-footer] {
+    align-items: center;
+    & :is([data-providers-model-trigger], [data-sessions-location], [data-sessions-where], [data-figure]) {
+      @media not (any-pointer: coarse) { min-block-size: 32px; }
+      border-radius: var(--son-action-radius);
+      &:hover { background-color: var(--semantic-color-background-fill-ghost-neutral-hover); }
+    }
+    & :is([data-sessions-location], [data-sessions-where]) { max-inline-size: 100%; }
+    & :is([data-composer-figures], [data-figure]) { align-items: center; }
+  }
+
+  :root[data-son-appearance] [data-composer-footer]
+    > :has(> :is([data-sessions-location], [data-sessions-where])):has(> [data-composer-figures]) {
+    flex: 1 1 25rem;
+    align-items: center;
+    /* Pi hides cache and token labels at this breakpoint, including on zoom. */
+    @container (inline-size <= 40rem) {
+      flex-basis: 15rem;
+    }
+  }
+}
+
+/* On a phone the plus starts where the words start, and the line below starts on the edge of the box. Pi sets the plus
+   7px further in and the line 5px further out. The targets keep their size. */
+@media (width < 48rem) {
+  /* arrival.css holds the room of a plus that comes late, so it has to know. */
+  :root[data-son-appearance] [data-composer-field] { --son-attach-shift: -6px; }
+  :root[data-son-appearance] [data-composer-field] [data-composer-attach] { margin-inline-start: var(--son-attach-shift); }
+  :root[data-son-appearance] [data-composer-footer][data-son-host] { padding-inline-start: 5px; }
+}
+
+/* New chat places Thinking directly in the footer, outside the session's
+   touch-sized picker group. Its options and the models live in portals. */
+@media (any-pointer: coarse) {
+  :root[data-son-appearance] [data-composer-field] [data-providers-model-trigger] {
+    padding-inline: 4px;
+  }
+  :root[data-son-appearance] [data-composer-footer] > [data-providers-thinking] {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+  :root[data-son-appearance] [data-providers-models][role="dialog"] [data-providers-model],
+  :root[data-son-appearance] [data-providers-levels] [data-providers-level] {
+    min-block-size: 44px;
+  }
+}
+
+/* The question is the page of a new chat, so it is set as a page title. */
+:root[data-son-appearance] [data-coding-start-composer] :is(h1, h2) {
+  font-size: 1.5rem;
+  line-height: 1.3;
+  font-weight: 500;
+}
+
+/* Long scratch locations must show the machine as well as “without a project”. */
+:root[data-son-appearance] [data-coding-where] > span:has(> [data-coding-start-scratch]) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* A fixed-height, single-line tour link grows wider than the phone at 200%. */
+:root[data-son-appearance] [data-onboarding-show-around] {
+  max-inline-size: 100%;
+  block-size: auto;
+  min-block-size: 2rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding-block: .125rem;
+  @media (width < 48rem), (any-pointer: coarse) {
+    min-block-size: max(44px, 2.75rem);
+  }
+}
+
+/* The empty picker clips its single-line action at enlarged text sizes. */
+:root[data-son-appearance] [data-providers-no-models] [data-providers-add-provider] {
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (forced-colors: none) {
+  :root[data-son-appearance] [data-composer-field] {
+    & [data-message] { caret-color: var(--son-inkline-action); }
+    & [data-chip-kind="upload"][data-semantic="neutral"] {
+      --semantic-color-background-fill-secondary: var(--son-content);
+    }
+
+    & [data-composer-attach] {
+      color: var(--semantic-color-text-primary);
+      &:is(:focus-visible, :active, [data-touch-press]) { color: var(--son-inkline-action); }
+      @media (hover: hover) {
+        &:hover { color: var(--son-inkline-action); }
+      }
+    }
+
+    /* While busy, Pi makes Queue primary and reuses the send hook for secondary Send now. */
+    & :is([data-composer-send]:not([data-hierarchy="secondary"]), [data-composer-queue], [data-composer-stop]) {
+      & svg { color: inherit; }
+      &:is(:disabled, [aria-disabled=true]) {
+        opacity: 1;
+        color: var(--son-off-ink);
+        background: none;
+      }
+      &:enabled:not([aria-disabled=true]) {
+        background: var(--son-composer-fill);
+        color: var(--son-composer-ink);
+        @media (hover: hover) {
+          &:hover { background: color-mix(in srgb, var(--son-composer-fill) 90%, var(--semantic-color-text-primary)); }
+        }
+        &:is(:active, [data-touch-press]) { background: color-mix(in srgb, var(--son-composer-fill) 80%, var(--semantic-color-text-primary)); }
+      }
+    }
+    & :is([data-composer-send]:not([data-hierarchy="secondary"]), [data-composer-queue]) {
+      --son-composer-fill: var(--son-inkline-action);
+      --son-composer-ink: var(--son-inkline-on-action);
+    }
+    & [data-composer-stop] {
+      --son-composer-fill: color-mix(in srgb, var(--semantic-color-text-negative) 12%, var(--son-appearance-surface));
+      --son-composer-ink: var(--semantic-color-text-negative);
+    }
+  }
+}
+
+:root[data-son-appearance] [data-coding-start] > div:has([data-coding-start-composer]):not(:has([data-keyboard-up])) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  padding-block: 0;
+
+  & > [data-attach-drop] { margin-block-start: var(--son-start-top, 0px); }
+}
+
+[data-composer-below]:has([data-son-layout]):not(:has(> * > :not([data-son-layout]))) {
+  display: none;
+}

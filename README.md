@@ -1,6 +1,6 @@
 # Son’s Pi Roam plugin library
 
-This is my home for the plugins I build and use in [Pi Roam](https://pi.dev), the workspace from Earendil. Use **Sidebar Projects** to organize Coding, **GenUI** to make answers interactive and **Pi Roam Annotation** to quote a reply or ask a side question.
+I build these plugins for [Pi Roam](https://pi.dev), the workspace from Earendil. Choose ThemUI for themes and sidebar organization, or Sidebar Projects if you only need project tools.
 
 ## Browse the library
 
@@ -8,6 +8,7 @@ Each plugin has its own folder. Open its guide to see what it does, how to turn 
 
 | Plugin | What it adds | Try it |
 | --- | --- | --- |
+| [ThemUI](appearance/) | Put projects first, filter by tag, group chats and choose a theme. | [Try ThemUI](appearance/README.md#try-it) |
 | [Sidebar Projects](sidebar/) | Pin, tag, filter and sort projects in the Coding sidebar. | [Tag your first project](sidebar/README.md#try-it) |
 | [GenUI](genui/) | Interactive answers in chat: charts, sliders, decisions, video and photos. | [Compare video views](genui/README.md#compare-video-views) · [Test an ad budget](genui/README.md#test-an-ad-budget) · [Preview media](genui/README.md#preview-a-video-and-its-cover) |
 | [Pi Roam Annotation](annotation/) | Quote a passage or ask a side question without losing your draft. | [Cite your first sentence](annotation/README.md#try-it) |
@@ -24,7 +25,7 @@ Each plugin has its own folder. Open its guide to see what it does, how to turn 
    ```
 
 3. Review the source before selecting **Install**. Server plugins can access your Pi’s data, so only install code you trust.
-4. Turn on the plugin you want. Look for **Sidebar Projects** (`son.sidebar`), **Generative UI** (`son.genui`) and **Pi Roam Annotation** (`son.annotations`).
+4. Turn on the plugin you want. Look for **ThemUI** (`son.appearance`), **Sidebar Projects** (`son.sidebar`), **Generative UI** (`son.genui`) and **Pi Roam Annotation** (`son.annotations`).
 
 No ZIP, local build, or separate download is needed. If you already use a plugin with the same ID from another source, check that installation before adding a second copy.
 
@@ -40,7 +41,8 @@ pi-roam plugin install git:github.com/sonlndv/pi-roam-plugins@main
 Then enable the plugin you want:
 
 ```sh
-pi-roam plugin on son.sidebar  # Sidebar Projects
+pi-roam plugin on son.appearance # ThemUI
+# pi-roam plugin on son.sidebar  # Sidebar Projects (instead of ThemUI)
 # pi-roam plugin on son.genui # Generative UI
 # pi-roam plugin on son.annotations # Pi Roam Annotation
 ```
@@ -48,6 +50,8 @@ pi-roam plugin on son.sidebar  # Sidebar Projects
 </details>
 
 ## Updates
+
+**ThemUI 0.16.8** includes its own sidebar features. Use it instead of Sidebar Projects, not alongside it. Sidebar data does not transfer automatically. [Read before switching](appearance/README.md#try-it).
 
 **Pi Roam Annotation 0.2.0** adds citations, saved side chats and links you can share in a message. Tested on Pi Roam 1.12.0. [Changelog](annotation/CHANGELOG.md).
 

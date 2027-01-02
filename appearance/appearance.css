@@ -1,0 +1,115 @@
+@import "./fonts/noto-sans/faces.css";
+
+@font-face {
+	font-family: "Roam Geist";
+	src: url("./fonts/Geist-Variable.woff2") format("woff2");
+	font-weight: 100 900;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: "Roam Geist Mono";
+	src: url("./fonts/GeistMono-Variable.woff2") format("woff2");
+	font-weight: 100 900;
+	font-display: swap;
+}
+
+/* The browser resolves light-dark() against Chrome's effective color-scheme,
+   including live OS changes in System mode. The sample and workspace share one palette. */
+:root[data-son-appearance], [data-son-appearance-swatch] {
+	--son-appearance-canvas: light-dark(#fafbfc,#000);
+	--son-rail-surface: light-dark(#f1f3f6,#0e0e0e);
+	--son-appearance-surface: light-dark(#fff,#171717);
+	--son-appearance-text: light-dark(#1c2026,#f5f5f5);
+	--son-appearance-muted: light-dark(#55606c,#bababa);
+	--son-appearance-border: light-dark(#dce0e6,#262626);
+	--son-appearance-edge: light-dark(#828995,#747474);
+	--son-appearance-hover: light-dark(#e8ecf2,#1c1c1c);
+	--son-appearance-active: light-dark(#e0e4eb,#242424);
+	--son-thread-current: var(--son-appearance-active);
+	--son-content: light-dark(#e4e8ee,#222);
+	--son-appearance-accent: light-dark(#0b3a7a, #8bc1ff);
+	--son-appearance-fill: var(--son-appearance-accent);
+}
+/* A swatch, sample and applied theme resolve the same variables. Derive neutral
+   roles from the chosen surface, not the personal accent override. */
+:root:where([data-son-appearance])[data-son-appearance-palette="bloom"], [data-son-appearance-swatch="bloom"] {
+	--son-appearance-canvas: light-dark(#fff8fb, #180e15);
+	--son-appearance-surface: light-dark(#fff, #281822);
+	--son-appearance-accent: light-dark(#9b225b, #ff9bc5);
+}
+:root:where([data-son-appearance])[data-son-appearance-palette="moss"], [data-son-appearance-swatch="moss"] {
+	--son-appearance-canvas: light-dark(#f5f8ef, #0b1511);
+	--son-appearance-surface: light-dark(#fefff9, #14231c);
+	--son-appearance-accent: light-dark(#176343, #84dfad);
+}
+:root:where([data-son-appearance])[data-son-appearance-palette="tide"], [data-son-appearance-swatch="tide"] {
+	--son-appearance-canvas: light-dark(#f1f9fc, #08151e);
+	--son-appearance-surface: light-dark(#fcfeff, #112632);
+	--son-appearance-accent: light-dark(#005e82, #7ed9ff);
+}
+:root:where([data-son-appearance])[data-son-appearance-palette="ember"], [data-son-appearance-swatch="ember"] {
+	--son-appearance-canvas: light-dark(#fff7ef, #1c120d);
+	--son-appearance-surface: light-dark(#fffdf9, #2c1e16);
+	--son-appearance-accent: light-dark(#963c13, #ffb181);
+}
+:root:where([data-son-appearance])[data-son-appearance-palette="iris"], [data-son-appearance-swatch="iris"] {
+	--son-appearance-canvas: light-dark(#f8f6ff, #130f1e);
+	--son-appearance-surface: light-dark(#fefdff, #211a32);
+	--son-appearance-accent: light-dark(#6439ac, #c9abff);
+}
+:root:where([data-son-appearance])[data-son-appearance-palette]:not([data-son-appearance-palette="signature"]),
+[data-son-appearance-swatch]:not([data-son-appearance-swatch="default"], [data-son-appearance-swatch="signature"]) {
+	--son-appearance-text: light-dark(#191a1d, #f5f5f5);
+	--son-appearance-muted: color-mix(in srgb, var(--son-appearance-text) 76%, var(--son-appearance-canvas));
+	--son-appearance-border: color-mix(in srgb, var(--son-appearance-text) 15%, var(--son-appearance-canvas));
+	--son-appearance-edge: color-mix(in srgb, var(--son-appearance-text) 55%, var(--son-appearance-canvas));
+	--son-rail-surface: color-mix(in srgb, var(--son-appearance-text) 4%, var(--son-appearance-canvas));
+	--son-appearance-hover: color-mix(in srgb, var(--son-appearance-text) 8%, var(--son-appearance-canvas));
+	--son-appearance-active: color-mix(in srgb, var(--son-appearance-text) 12%, var(--son-appearance-canvas));
+	--son-thread-current: var(--son-appearance-active);
+	--son-content: color-mix(in srgb, var(--son-appearance-text) 10%, var(--son-appearance-canvas));
+}
+
+:root[data-son-appearance], [data-son-appearance-swatch] {
+	--son-inkline-action: var(--son-appearance-accent);
+	/* A plate holds what belongs together: a group of rows, or a block of code. It has no outline, so it is one step
+	   off the page. */
+	--son-plate: light-dark(var(--son-rail-surface), var(--son-appearance-surface));
+	--son-inkline-on-action: light-dark(white, #07121f);
+}
+
+@media (forced-colors: none) {
+	:root[data-son-appearance] input:is(
+		[data-chat-name],
+		[data-tag-search],
+		[data-new-name],
+		[data-find-tag],
+		[data-workspace-rename]
+	) {
+		caret-color: var(--son-inkline-action);
+	}
+}
+@media (forced-colors: active) {
+	:root[data-son-appearance], [data-son-appearance-swatch] {
+		--son-inkline-action: LinkText;
+		--son-inkline-on-action: Canvas;
+	}
+}
+/* The same accent drives links, focus and buttons. Its label is white on a light page and dark ink on a dark one. */
+html:root:where([data-son-appearance])[data-son-appearance-accent="teal"], [data-son-appearance-swatch][data-sample-accent="teal"] {
+	--son-appearance-accent: light-dark(#006666, #4bcaca);
+}
+html:root:where([data-son-appearance])[data-son-appearance-accent="cobalt"], [data-son-appearance-swatch][data-sample-accent="cobalt"] {
+	--son-appearance-accent: light-dark(#2256bb, #88a7fd);
+}
+html:root:where([data-son-appearance])[data-son-appearance-accent="plum"], [data-son-appearance-swatch][data-sample-accent="plum"] {
+	--son-appearance-accent: light-dark(#7c3f72, #e6adde);
+}
+:root[data-son-appearance] {
+	--son-appearance-fill-hover: color-mix(in srgb, var(--son-appearance-fill) 88%, black);
+	--son-appearance-fill-active: color-mix(in srgb, var(--son-appearance-fill) 76%, black);
+}
+html:root:where([data-son-appearance])[data-son-appearance-accent="red"], [data-son-appearance-swatch][data-sample-accent="red"] {
+	--son-appearance-accent: light-dark(#991d38, #ff8997);
+}

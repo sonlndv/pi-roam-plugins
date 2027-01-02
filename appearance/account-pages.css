@@ -1,0 +1,36 @@
+/* Pi clips the end slot of a ValueRow, including the phone icon's expanded
+   hit area. Reserve the control's real width before wrapping browser names. */
+/* The native end slot clips anything outside the icon button. */
+:root[data-son-appearance] [data-sign-ins] [data-sign-in-out]:focus-visible {
+  outline-offset: calc(-1 * var(--semantic-dimension-border-width-focus-halo));
+}
+
+@media (any-pointer: coarse), (width < 48rem) {
+  :root[data-son-appearance] {
+    & [data-sign-ins] [data-sign-in][data-iconless] {
+      grid-template-columns: minmax(0, 1fr) max-content;
+      & span:has(> [data-sign-in-name]) {
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+    }
+    & [data-me-profile] [data-me-name-field],
+    & [data-sign-ins] [data-sign-in-out],
+    & [data-sign-in-ask] :is([data-things-confirm-cancel], [data-things-confirm-go]) {
+      min-block-size: 44px;
+      min-inline-size: 44px;
+    }
+    & [data-sign-in-ask] > div:has(> [data-things-confirm-cancel]) {
+      flex-wrap: wrap;
+    }
+  }
+}
+
+/* At Pi text zoom, let Name use the whole sheet column like Preferences. */
+@container son-settings (width < 17.5rem) {
+  :root[data-son-appearance] [data-me-profile] [data-me-name]:has([data-me-name-field]) {
+    grid-template-columns: minmax(0, 1fr);
+    padding: .25rem 0;
+    row-gap: .125rem;
+  }
+}

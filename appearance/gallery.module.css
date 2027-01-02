@@ -1,0 +1,313 @@
+.container {
+  container: appearance-editor / inline-size;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+  padding: 12px 0 16px;
+  overflow-wrap: anywhere;
+  font-size: var(--editor-label);
+}
+.layout :is(button, input) {
+  cursor: pointer;
+}
+:where(.layout) button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  color: var(--semantic-color-text-primary);
+  font: inherit;
+  border: 0;
+  background: none;
+  padding: 0 4px;
+  border-radius: var(--son-action-radius);
+}
+.layout :is(.controls, .preview) {
+  min-width: 0;
+}
+.heading,
+.summary,
+.caption,
+.accents {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.heading {
+  min-height: 44px;
+  margin-bottom: 8px;
+}
+.heading strong {
+  font-size: var(--editor-body);
+  font-weight: 600;
+}
+/* A word at the end of a line ends on the edge of the page. */
+.heading button:not(.light) {
+  padding-inline: 0;
+}
+.heading svg,
+.accents svg,
+.caption svg {
+  width: 17px;
+  height: 17px;
+  color: inherit;
+}
+.heading .light,
+.summary button {
+  color: inherit;
+  background: var(--semantic-color-background-surface);
+  border: 1px solid var(--hairline);
+  padding-inline: 10px;
+}
+.themes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  border: none;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+}
+.themes label {
+  cursor: pointer;
+  position: relative;
+  min-inline-size: 0;
+  min-block-size: 44px;
+}
+.themes input {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  opacity: 0;
+}
+.mini {
+  display: block;
+  aspect-ratio: 2;
+  outline: 1px solid var(--semantic-color-border-primary);
+  outline-offset: -1px;
+  border-radius: var(--son-popup-radius);
+  overflow: hidden;
+}
+.window {
+  display: grid;
+  grid-template-columns: 27% 1fr;
+  background: var(--son-appearance-canvas);
+  color: var(--son-appearance-accent);
+  height: 100%;
+}
+.window[hidden] {
+  display: none;
+}
+.rail {
+  background: var(--son-rail-surface);
+  padding: 23% 13%;
+}
+.main {
+  position: relative;
+  padding: 9%;
+}
+.window i {
+  display: block;
+  border-radius: 4px;
+  background: var(--son-appearance-text);
+  height: clamp(2px, 0.26rem, 5px);
+  opacity: 0.4;
+}
+.window i:first-child {
+  opacity: 1;
+}
+.rail i:first-child {
+  background: currentColor;
+}
+.rail i + i {
+  margin-block-start: 18%;
+}
+.rail i:nth-child(2) {
+  width: 70%;
+}
+.main i + i {
+  margin-block-start: 6%;
+}
+.main i:first-child {
+  width: 60%;
+}
+.main i:nth-child(3) {
+  width: 76%;
+}
+.box {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  inset: auto 9% 11%;
+  height: 22%;
+  padding-inline: 4%;
+  border-radius: 6px;
+  border: 1px solid var(--son-appearance-border);
+  background: var(--son-appearance-surface);
+}
+.box::after {
+  content: '';
+  width: 10%;
+  aspect-ratio: 1;
+  border-radius: 3px;
+  background: currentColor;
+}
+.caption {
+  margin-top: 8px;
+  gap: 2px;
+  line-height: 1.3;
+}
+.caption span {
+  display: grid;
+  place-items: center;
+  background: var(--semantic-color-text-primary);
+  color: var(--semantic-color-background-canvas);
+  border-radius: 50%;
+  width: 17px;
+  height: 17px;
+}
+.caption svg {
+  width: 13px;
+  height: 13px;
+}
+.themes :checked + .mini {
+  outline: 2px solid var(--semantic-color-text-primary);
+  outline-offset: 2px;
+}
+.themes :checked ~ .caption {
+  font-weight: 600;
+}
+.themes :focus-visible + .mini {
+  outline: 3px double var(--semantic-color-text-primary);
+  outline-offset: 3px;
+}
+.accents {
+  margin-block: 16px 8px;
+}
+.accents small,
+.summary {
+  color: var(--semantic-color-text-secondary);
+  font-size: var(--editor-label);
+}
+.accents > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.accents button {
+  width: 44px;
+}
+.accents button:first-child {
+  border: 1px solid var(--hairline);
+  width: auto;
+  padding: 0 9px;
+  margin-inline-end: 4px;
+  color: inherit;
+}
+.accents button:first-child[aria-pressed='true'] {
+  border-color: var(--semantic-color-text-primary);
+  font-weight: 600;
+}
+.accents button > span {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  /* Its own colour, also in forced colors, where the action colour is one link colour. */
+  background: var(--son-appearance-accent);
+  color: light-dark(white, #07121f);
+}
+.accents [aria-pressed='true'] > span {
+  outline: 2px solid var(--semantic-color-text-primary);
+  outline-offset: 3px;
+}
+.preview {
+  align-self: start;
+  container: sample-panel / inline-size;
+}
+.summary {
+  margin-top: 10px;
+}
+.layout .railButton {
+  display: none;
+}
+@container sample-panel (width < 442px) {
+  .layout .railButton {
+    display: flex;
+  }
+}
+@container appearance-editor (width >= 34rem) {
+  .themes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container appearance-editor (width >= 58rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr);
+    gap: clamp(28px, 4cqi, 64px);
+  }
+  .layout .compact {
+    display: none;
+  }
+  .preview {
+    position: sticky;
+    top: 0;
+  }
+}
+@container appearance-editor (width < 58rem) {
+  .layout[data-preview-opened='false'] .preview,
+  .layout[data-preview-opened='true'] .controls {
+    display: none;
+  }
+  .preview .wide {
+    display: none;
+  }
+}
+@container appearance-editor (width < 20rem) {
+  .themes {
+    gap: 12px;
+  }
+  .accents > div {
+    justify-content: space-between;
+    flex: 1 1 100%;
+  }
+  .window i {
+    height: 2px;
+  }
+}
+@media (hover: hover) {
+  .themes label:hover .mini {
+    outline-width: 2px;
+  }
+  :where(.layout) button:enabled:hover {
+    background: var(--hover);
+  }
+}
+@media (forced-colors: active) {
+  .themes :checked + .mini,
+  .accents [aria-pressed='true'] {
+    outline: 2px solid Highlight;
+  }
+  .accents button > span {
+    forced-color-adjust: none;
+  }
+  .themes :focus-visible + .mini {
+    outline: 3px double ButtonText;
+  }
+}
+
+@media (max-height: 46rem) {
+  .layout .preview {
+    position: static;
+  }
+}

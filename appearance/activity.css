@@ -1,0 +1,106 @@
+/* Leave the ticker track, native working mark and failure ::after intact.
+   Only the current neutral line takes the accent while a turn is running. */
+:root[data-son-appearance] [data-transcript-activity] {
+  &[data-active] [data-current][data-semantic="neutral"] {
+    color: var(--son-inkline-action);
+    font-weight: 500;
+  }
+
+  &[data-value="done"] {
+    column-gap: .5rem;
+
+    /* Wrap failed summaries in narrow panes. The ticker uses
+       these same sizes to position the current entry and its neighbours. */
+    @container (inline-size < 24rem) {
+      &:has([data-current] > [data-semantic="negative"]) {
+        --semantic-dimension-size-small: 2.5rem;
+        @container (inline-size < 18rem) {
+          --semantic-dimension-size-small: 5rem;
+        }
+        @container (inline-size < 12rem) {
+          --semantic-dimension-size-small: 7.5rem;
+        }
+        --semantic-dimension-size-large: var(--semantic-dimension-size-small);
+
+        /* Show exactly the current drum slot; the edge fade would mute the count. */
+        & > :has([data-current]) { mask-image: none; }
+
+        & [data-current] {
+          align-content: center;
+          white-space: normal;
+          text-wrap: balance;
+          line-height: 1.25rem;
+        }
+      }
+    }
+
+    @media (any-pointer: coarse), (width < 48rem) {
+      min-block-size: 44px;
+    }
+  }
+
+  &::before {
+    inset-inline: -.375rem;
+    border-radius: var(--son-action-radius);
+  }
+
+  &:focus-visible::before {
+    outline: 2px solid var(--son-inkline-action);
+  }
+
+  &[aria-expanded="true"] > [aria-hidden="true"] > svg {
+    color: var(--son-inkline-action);
+  }
+}
+
+/* A queued run can share one note across several bubbles. Match only our
+   editable queue, not uploads, sent messages or another person's activity. */
+:root[data-son-appearance] [data-transcript-user="own"][data-pending]:has([data-transcript-action="edit"]) {
+  /* Mute the words, not the group: Pi's bubble opacity also fades the status. */
+  & > :first-child {
+    opacity: 1;
+    color: color-mix(in srgb, var(--semantic-color-text-primary) 80%, var(--son-content));
+  }
+  & [data-transcript-note] { color: var(--semantic-color-text-secondary); }
+
+  & [data-transcript-action] {
+    min-inline-size: 32px;
+    min-block-size: 32px;
+    &:enabled { opacity: 1; }
+    @media (any-pointer: coarse), (width < 48rem) {
+      min-inline-size: 44px;
+      min-block-size: 44px;
+    }
+  }
+}
+
+/* Target just the disclosure, not controls or output in the expanded region. */
+:root[data-son-appearance] [data-transcript-step] > h3 > button[aria-expanded] {
+  border-radius: var(--son-action-radius);
+  padding-inline: .5rem;
+
+  & [data-step-time] {
+    font-variant-numeric: tabular-nums;
+  }
+
+  & [data-step-failure] {
+    font-weight: 600;
+  }
+
+  &[aria-expanded="true"] {
+    background-color: var(--son-appearance-hover);
+
+    & > svg {
+      color: var(--son-inkline-action);
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--son-inkline-action);
+    outline-offset: -2px;
+  }
+
+  @media (any-pointer: coarse), (width < 48rem) {
+    min-block-size: 44px;
+  }
+}

@@ -1,0 +1,70 @@
+/* Short releases, instant presses. Only Inkline controls consume these tokens. */
+:root[data-son-appearance] {
+	--son-motion-press: 100ms;
+	--son-motion-ease: cubic-bezier(.2, 0, 0, 1);
+
+	@media (prefers-reduced-motion: reduce) {
+		--son-motion-press: 0s;
+	}
+}
+
+@media (hover: none) {
+	:root[data-son-appearance] [data-coding-drawer-kept] :is(
+		[data-projects-toggle], [data-chat-header] button[aria-expanded], [data-chat-group] button[aria-expanded]
+	) > svg {
+		transition: rotate var(--son-motion-press) var(--son-motion-ease);
+	}
+}
+
+@media (pointer: coarse) and (prefers-reduced-motion: no-preference) {
+	:root[data-son-appearance] [data-transcript-loading] {
+		--semantic-duration-loading-delay: 180ms;
+	}
+}
+
+/* Pi's phone rail menu opens before it has the row's permissions. Reserve the
+   action rows it will have (menu-ahead.ts) plus group borders and gap, not a fixed drawer height.
+   Pi still sizes the title, safe area, scroll viewport and any longer menu. */
+:root[data-son-appearance] :is([data-coding-menu-sheet], [data-section-sheet], [data-workspace-sheet]):has(> [data-things-drawer-handle]) {
+	/* The space above Archive and Delete. project-rail.module.css sets it, and the room held here counts it. */
+	--son-menu-gap: 12px;
+	& > div:has(> [data-project-actions]),
+	& > div:has(
+		> [data-coding-menu-loading], > [data-coding-menu-unavailable], > [data-error-line],
+		> ul [data-coding-action]
+	) {
+		min-block-size: calc(var(--son-menu-rows, 7) * var(--semantic-dimension-size-x-large) + 3 * var(--semantic-dimension-border-width-small) + var(--son-menu-gap));
+	}
+
+	/* Suppress a brief flash, not the status itself. No delayed actions, no
+	   substitute controls, no animation of height or the swipe transform. */
+	& [data-coding-menu-loading] {
+		padding: var(--semantic-dimension-space-padding-small);
+		color: var(--semantic-color-text-secondary);
+	}
+
+	& > div:has(> [data-coding-menu-loading]) {
+		border-block-start: var(--semantic-dimension-border-width-small) solid transparent;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		/* Bring in the contents, never show text from the rail through the surface. */
+		& > div:has(h2), & > div > ul:has([data-coding-action]), & [data-project-actions] > ul, & [data-section-items], & [data-workspace-options] {
+			animation: son-menu-arrive 120ms var(--son-motion-ease);
+		}
+
+		& [data-coding-menu-loading] {
+			animation: son-menu-wait 200ms step-end;
+		}
+	}
+}
+
+@keyframes son-menu-arrive {
+	from { opacity: .76; }
+	to { opacity: 1; }
+}
+
+@keyframes son-menu-wait {
+	from { opacity: 0; }
+	to { opacity: 1; }
+}

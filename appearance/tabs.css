@@ -1,0 +1,127 @@
+/* Session info owns a horizontal scroller. Shrinking tabs overlaps their labels. */
+:root[data-son-appearance] [data-debug-pane] [data-debug-tab] {
+	flex-shrink: 0;
+}
+
+/* A compact rail moves the session title into Pi's bar. Its desktop bar
+   hides the subtitle, so keep the project here, without the separator.
+   The bar comes before main in Pi's frame. :root:has() would restyle the page
+   on any DOM change while a chat is open. */
+:root[data-son-appearance] :where([data-title-bar]):has([data-coding-title="session"]) ~ * [data-son-chat-path] {
+	&:not([data-son-chat-path="project"]), & > :not(:first-child) { display: none; }
+	& > bdi:first-child { max-width: 100%; }
+}
+
+:root[data-son-appearance] :is([data-pane-tabs], [data-coding-strip]) [data-coding-add] {
+	min-inline-size: 32px;
+	min-block-size: 32px;
+	border-radius: var(--son-action-radius);
+	@media (any-pointer: coarse) {
+		min-inline-size: 44px;
+		min-block-size: 44px;
+	}
+	&:focus-visible {
+		outline: 2px solid var(--semantic-color-focus-ring);
+		outline-offset: -2px;
+	}
+}
+
+/* Keep Pi's tab and close hit boxes. Only the inset paint is rounded. */
+:root[data-son-appearance] :is([data-pane-tab], [data-coding-chip]) {
+	isolation: isolate;
+	background: transparent;
+	/* Pi fades desktop tab text on every theme or selection change. */
+	transition: none;
+}
+:root[data-son-appearance] :is([data-pane-tab], [data-coding-chip])::before,
+:root[data-son-appearance] :is([data-pane-tab], [data-coding-chip])::after {
+	inset: 3px 2px;
+	border: 0;
+	border-radius: var(--son-action-radius);
+	z-index: -1;
+}
+:root[data-son-appearance] [data-coding-chip]::before,
+:root[data-son-appearance] [data-coding-chip]::after {
+	inset-block: 5px;
+}
+/* Only the tab button, not its close control, presses the inset fill. */
+:root[data-son-appearance] :is([data-pane-tab], [data-coding-chip]) {
+	&::after {
+		content: "";
+		position: absolute;
+		pointer-events: none;
+		background: color-mix(in srgb, var(--semantic-color-text-primary) 12%, transparent);
+		opacity: 0;
+		transition: opacity var(--son-motion-press) var(--son-motion-ease);
+	}
+	&:has(> [role="tab"]:active:not(:disabled, [data-disabled]))::after {
+		opacity: 1;
+		transition: none;
+	}
+}
+:root[data-son-appearance] [data-pane-tabs][data-top-band] {
+	align-items: center;
+	padding-block-start: 0;
+}
+:root[data-son-appearance] [data-pane-tabs] [role="tablist"] {
+	padding-inline: 4px;
+}
+:root[data-son-appearance] [data-coding-strip] {
+	padding-inline: 4px;
+}
+@media (forced-colors: none) {
+	/* In a split, show the open tab in each group but underline only the focused one. */
+	:root[data-son-appearance] [data-pane-tab][data-active] {
+		color: var(--semantic-color-text-secondary);
+		&::before {
+			background: transparent;
+			box-shadow: none;
+		}
+	}
+	:root[data-son-appearance] :is([data-pane-tabs][data-focused] [data-pane-tab], [data-coding-strip] [data-coding-chip])[data-active] {
+		color: var(--semantic-color-text-primary);
+		&::before {
+			background: transparent;
+			border-radius: 0;
+			box-shadow: var(--son-tab-line);
+		}
+	}
+	/* Pi also marks Chat solo in its half of a split. Only an unsplit
+	   group sits directly under the title row. */
+	:root[data-son-appearance] [data-title-row] > [data-pane-group] >
+		[data-pane-tabs][data-pane-solo="transcript"] [data-pane-tab][data-active] {
+		color: var(--semantic-color-text-primary);
+		&::before { box-shadow: none; }
+	}
+	/* The frame sets a flag for its bar. [data-frame]:has() > bar would restyle
+	   the page on any DOM change in a phone chat. */
+	:root[data-son-appearance] [data-frame]:has([data-coding-strip]) { --son-phone-strip: shown; }
+	@container style(--son-phone-strip: shown) {
+		:root[data-son-appearance] [data-frame][data-frame] > [data-standalone-phone-bar] {
+			background-color: var(--son-appearance-canvas);
+			column-gap: 4px;
+		}
+	}
+	/* A computer keeps Pi's lines under the title row and the tabs: they part the top from the chat (workspace.css
+	   continues the second one under the name). A phone has one narrow column, and the page fades under its bars already. */
+	:root[data-son-appearance] :is([data-title-bar]:not([data-top-bar="desktop"]), [data-standalone-phone-bar]) { border-block-end-color: transparent; }
+	:root[data-son-appearance] [data-coding-strip]::after { border-color: transparent; }
+}
+:root[data-son-appearance] :is([data-pane-tab], [data-coding-chip])[data-active] [role="tab"] {
+	font-weight: 600;
+}
+:root[data-son-appearance] :is([data-pane-tab], [data-coding-chip]):has(> [role="tab"]:focus-visible) {
+	outline: 2px solid var(--son-inkline-action);
+	outline-offset: -3px;
+	border-radius: var(--son-action-radius);
+}
+@media (hover: hover) {
+	:root[data-son-appearance] :is([data-pane-tab], [data-coding-chip]):not([data-active]):hover::before {
+		background: var(--semantic-color-background-fill-ghost-hover);
+	}
+}
+@media (forced-colors: active) {
+	:root[data-son-appearance] :is([data-pane-tab], [data-coding-chip])[data-active]::before {
+		border: 2px solid Highlight;
+	}
+}

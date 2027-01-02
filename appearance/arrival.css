@@ -1,0 +1,50 @@
+/* Pi draws a chat and the new-chat page in parts, each when its own answer arrives. The room of the late parts is
+   held here, so what you already read or aim at stays where it is. */
+
+/* The row with Invite and Subagents comes after the text. Pi adds its room only then, and every line jumps up by it.
+   Same size as Pi's own (coding.module.css, .conversation). */
+:root[data-son-appearance] [data-coding-session] {
+  --transcript-dock-overlap: calc(var(--semantic-dimension-size-small) + 2 * var(--semantic-dimension-space-gap-small));
+  @media (width < 48rem) {
+    --transcript-dock-overlap: calc(max(44px, var(--semantic-dimension-size-small)) + 2 * var(--semantic-dimension-space-gap-small));
+  }
+}
+
+/* The message box can come after the text too. dock-room.tsx measures the last one. Nobody who only reads gets one,
+   so the room is given back after a moment. */
+:root[data-son-appearance] [data-coding-session] [data-main-foot]:not(:has(> [data-composer]))::after {
+  content: "";
+  animation: son-hold-dock 1.5s step-end;
+}
+@keyframes son-hold-dock {
+  from { block-size: var(--son-dock-room, 0px); }
+  to { block-size: 0; }
+}
+
+/* On touch the model stands beside Attach, which waits for the plugin that takes the files. */
+:root[data-son-appearance] [data-coding-session] [data-composer-field]
+  > :has(> [data-composer-send]):has(> * > [data-providers-model-trigger]):not(:has(> [data-composer-attach])) {
+  animation: son-hold-attach 1.5s step-end;
+}
+@keyframes son-hold-attach {
+  from { padding-inline-start: calc(var(--son-row-target) + var(--semantic-dimension-space-gap-x-small) + var(--son-attach-shift, 0px)); }
+}
+
+/* In a wide window the sentence and the folder share one line. The folder shortens its path instead of taking a second. */
+@media (width >= 48rem) {
+  :root[data-son-appearance] [data-coding-start-places]:has(> [data-coding-start-change-folder]) {
+    flex-wrap: nowrap;
+    & > :first-child { flex: none; }
+  }
+}
+
+/* On a phone a project's sentence takes one line and its folder the next. The folder comes last, at first with its
+   whole path, which pushed the reset button to a third line. */
+@media (width < 48rem) {
+  :root[data-son-appearance] [data-coding-start-places]:has(> [data-coding-start-reset]) {
+    align-content: start;
+    min-block-size: calc(2 * var(--son-row-target) + var(--semantic-dimension-space-gap-xx-small));
+    & > :first-child { flex-basis: 100%; justify-content: center; }
+    & > :nth-child(2):not([data-coding-start-reset]) { max-inline-size: calc(100% - var(--son-row-target) - 8px); }
+  }
+}

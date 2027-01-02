@@ -1,0 +1,412 @@
+.filter {
+  display: flex;
+  align-self: stretch;
+  align-items: stretch;
+  justify-content: flex-end;
+  min-width: 0;
+  grid-area: 1 / 2;
+  position: relative;
+}
+.trigger,
+.clear,
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--son-menu-gap, 9px);
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 8px;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  text-align: start;
+  white-space: nowrap;
+  border-radius: var(--son-action-radius);
+  color: var(--semantic-color-text-primary);
+  font: var(--semantic-typography-ui-secondary);
+}
+.crop {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: start;
+}
+.clear {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  align-self: center;
+  color: var(--semantic-color-text-primary);
+}
+@media (hover: hover) {
+  .trigger:hover,
+  .clear:hover,
+  .option:hover {
+    background: var(--semantic-color-background-fill-ghost-neutral-hover);
+  }
+}
+.option:focus-visible {
+  background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+.trigger:active,
+.clear:active,
+.option:active {
+  background: var(--semantic-color-background-fill-ghost-neutral-active);
+}
+.option:focus-visible,
+.trigger:focus-visible,
+.clear:focus-visible {
+  outline: 2px solid var(--semantic-color-focus-ring);
+  outline-offset: -2px;
+}
+.menu.menu {
+  inline-size: min(246px, calc(100vw - 24px));
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  max-block-size: min(65dvh, calc(var(--available-height, 100dvh) - 18px));
+  overflow-y: auto;
+}
+.option {
+  width: 100%;
+  justify-content: flex-start;
+  flex: none;
+  min-height: var(--son-menu-row, 34px);
+}
+.option svg {
+  width: var(--son-menu-icon, 16px);
+  height: var(--son-menu-icon, 16px);
+  flex: none;
+}
+/* The words are the menu. Their drawings stand back. */
+.option > svg { color: var(--semantic-color-text-secondary); }
+.filter .trigger {
+  flex: none;
+  inline-size: var(--group-slot);
+  padding: 0;
+  color: var(--semantic-color-text-secondary);
+}
+.filter .trigger svg {
+  width: var(--semantic-dimension-size-icon);
+  height: var(--semantic-dimension-size-icon);
+}
+.filter .trigger[data-view-active],
+.filter .trigger[aria-expanded="true"] {
+  color: var(--semantic-color-text-primary);
+}
+.value {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--semantic-color-text-secondary);
+  font: var(--semantic-typography-ui-tertiary);
+}
+.menu .option {
+  padding-inline: var(--son-menu-inset);
+}
+.menu [data-sort-option],
+.menu [data-project-arrange],
+.menu [data-tag-manage] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* As the headings and the gap in the menus for chats. */
+.label {
+  padding: 8px var(--son-menu-inset, var(--semantic-dimension-space-padding-small)) 4px;
+  color: var(--semantic-color-text-secondary);
+  font: var(--semantic-typography-ui-secondary);
+}
+.more {
+  margin-block-start: 9px;
+}
+.info {
+  padding: 8px 12px;
+  color: var(--semantic-color-text-secondary);
+  font: var(--semantic-typography-ui-secondary);
+}
+.note:has(.clear) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.note {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 6px var(--rail-row-start) 10px;
+  font: var(--semantic-typography-ui-secondary);
+  color: var(--semantic-color-text-secondary);
+  overflow-wrap: anywhere;
+}
+@media (width >= 48rem) and (pointer: fine) {
+  .filter .trigger {
+    min-block-size: 28px;
+  }
+}
+@media (width < 48rem), (pointer: coarse) {
+  .filter .trigger {
+    min-block-size: 44px;
+  }
+  .clear,
+  .filter .trigger {
+    min-inline-size: 44px;
+  }
+}
+@media (width < 48rem), (any-pointer: coarse) {
+  .menu .option {
+    min-block-size: 44px;
+  }
+  .option {
+    font: var(--semantic-typography-ui-primary);
+  }
+}
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  font: var(--semantic-typography-ui-secondary);
+  color: var(--semantic-color-text-primary);
+  overflow-wrap: anywhere;
+}
+.hint {
+  font: var(--semantic-typography-ui-secondary);
+  color: var(--semantic-color-text-secondary);
+}
+.list {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  min-width: 0;
+}
+.manageRow,
+.horizontal {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+}
+.rowTitle {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sheet .list [data-create-tag] {
+  align-self: flex-start;
+  margin-inline-start: -8px;
+  margin-block-start: 6px;
+}
+.manageRow:not(:first-child) {
+  border-block-start: 1px solid var(--semantic-color-border-secondary);
+}
+.manageRow {
+  min-height: 40px;
+  gap: 4px;
+}
+.confirm,
+.newLine {
+  display: grid;
+  gap: 8px;
+  padding-block: 8px;
+}
+.horizontal > :first-child {
+  min-width: 0;
+}
+.horizontal input {
+  min-width: 0;
+  width: 100%;
+}
+.sheet[data-tag-library] .horizontal button {
+  flex-shrink: 0;
+}
+@media (width < 48rem) {
+  .sheet {
+    gap: 12px;
+    font: var(--semantic-typography-ui-primary);
+  }
+}
+@media (width < 48rem), (any-pointer: coarse) {
+  .manageRow,
+  .sheet .list [data-create-tag],
+  .manageRow button,
+  .sheet[data-tag-library] .horizontal :is(button, input) {
+    min-block-size: 44px;
+  }
+  .manageRow button,
+  .sheet[data-tag-library] .horizontal button {
+    min-inline-size: 44px;
+  }
+}
+
+.tick {
+  flex: none;
+  width: var(--son-menu-icon, 16px);
+  display: flex;
+  align-items: center;
+}
+.option[data-tag-option] {
+  justify-content: start;
+}
+.option[aria-pressed="true"] {
+  font-weight: 600;
+  background: var(--son-thread-current);
+  box-shadow: var(--son-current-edge);
+}
+.option[aria-pressed="true"]:focus-visible {
+  outline-offset: -4px;
+}
+.quick.quick {
+  --quick-height: min(75dvh, calc(var(--available-height, 100dvh) - 12px));
+  inline-size: max-content;
+  max-inline-size: min(24rem, calc(100vw - 20px));
+  &:has([data-edit-tags]) { inline-size: min(13rem, calc(100vw - 20px)); }
+  max-block-size: var(--quick-height);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.quick .option {
+  text-decoration: none;
+  justify-content: flex-start;
+}
+.quick[aria-busy='true'] :global([data-coding-action]) {
+  opacity: 0.55;
+  cursor: default;
+}
+.actions > :global([data-project-group]) + :global([data-project-group]) {
+  margin-top: 8px;
+}
+.sheetActions {
+  --son-menu-icon: var(--semantic-dimension-size-icon);
+  --son-menu-gap: var(--semantic-dimension-space-gap-medium);
+  --son-menu-inset: var(--semantic-dimension-space-padding-small);
+  --quick-height: min(72dvh, calc(100dvh - var(--drawer-keyboard-inset, 0px) - 8rem));
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+.sheetActions .option,
+.sheetActions .save button,
+.sheetActions .query input {
+  min-block-size: var(--semantic-dimension-size-x-large);
+}
+.sheetActions .option {
+  padding-inline: var(--son-menu-inset);
+  font: var(--semantic-typography-ui-primary);
+  &[aria-pressed="true"] { font-weight: 600; }
+}
+.sheetActions .query input {
+  font-size: max(16px, 1rem);
+}
+.sheetActions > output {
+  padding: var(--semantic-dimension-space-padding-small);
+}
+:is(.quick, .sheetActions) [data-edit-tags] {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(var(--quick-height) - 12px);
+}
+:is(.quick, .sheetActions) .list {
+  min-height: 46px;
+  max-height: min(40dvh, 282px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 4px 0;
+}
+:is(.quick, .sheetActions) .save {
+  border-top: 1px solid var(--semantic-color-border-secondary);
+  padding: 8px 4px 4px;
+  display: flex;
+  justify-content: flex-end;
+}
+:is(.quick, .sheetActions) .save button {
+  min-inline-size: 4rem;
+}
+:is(.quick, .sheetActions) .hint {
+  padding-inline: 4px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:is(.quick, .sheetActions) .query {
+  padding: 4px;
+}
+/* One ring, not the menu halo plus the input's own contrasting edge. */
+@media (forced-colors: none) {
+  .quick .query input:focus-visible,
+  .panel input:focus-visible,
+  .sheet input:focus-visible {
+    border-color: transparent;
+    outline: 2px solid var(--semantic-color-text-secondary);
+    outline-offset: -1px;
+  }
+}
+@media (width < 48rem), (any-pointer: coarse) {
+  .quick .option,
+  .quick .query input,
+  .quick .hint button,
+  .quick .save button,
+  .note button {
+    min-height: 44px;
+  }
+}
+
+.actions :global([data-coding-action]) {
+  display: flex;
+  align-items: center;
+  gap: var(--son-menu-gap, 9px);
+  width: 100%;
+  min-height: var(--son-menu-row, 34px);
+  font: var(--semantic-typography-ui-secondary);
+  text-align: start;
+  color: var(--semantic-color-text-primary);
+  padding: 0 var(--son-menu-inset);
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  text-decoration: none;
+  border-radius: var(--son-action-radius);
+}
+.actions :global([data-coding-action][data-danger]) {
+  color: var(--semantic-color-text-negative, var(--semantic-color-text-primary));
+}
+.actions :global([data-coding-action]) svg {
+  width: var(--son-menu-icon);
+  height: var(--son-menu-icon);
+  flex: none;
+}
+.actions :global([data-coding-action]):hover {
+  background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+.actions :global([data-coding-action]):focus-visible {
+  outline: 2px solid var(--semantic-color-focus-ring);
+  outline-offset: -2px;
+}
+@media (width < 48rem), (any-pointer: coarse) {
+  .actions :global([data-coding-action]) {
+    font: var(--semantic-typography-ui-primary);
+    min-height: 44px;
+  }
+}
+
+/* Pi owns sheet scrolling, safe areas, drag and motion. */
+.phoneMenu .panel {
+  max-block-size: none;
+  overflow: visible;
+}
+.phoneMenu input {
+  min-block-size: 44px;
+}
+/* As tall and as far in as the rows of Pi's own sheets. */
+.phoneMenu .option {
+  min-block-size: var(--semantic-dimension-size-x-large);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding-inline: var(--semantic-dimension-space-padding-small);
+  font: var(--semantic-typography-ui-primary);
+  &[aria-pressed="true"] { font-weight: 600; }
+}
+.phoneMenu {
+  --son-menu-icon: var(--semantic-dimension-size-icon);
+  --son-menu-gap: var(--semantic-dimension-space-gap-medium);
+}

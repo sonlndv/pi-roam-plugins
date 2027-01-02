@@ -1,0 +1,210 @@
+.foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  border-block-start: 1px solid var(--semantic-color-border-secondary);
+  padding: 10px 10px 0;
+  flex-wrap: wrap;
+  & button {
+    min-width: 32px;
+    min-height: 32px;
+    display: grid;
+    place-items: center;
+    position: relative;
+    color: var(--semantic-color-text-secondary);
+  }
+  & button:hover {
+    color: var(--semantic-color-text-primary);
+  }
+  & [data-coding-pi-mark] {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: var(--semantic-color-text-primary);
+    padding: 0;
+  }
+  & i {
+    position: absolute;
+    inset: 3px 3px auto auto;
+    width: 7px;
+    height: 7px;
+    background: var(--semantic-color-text-link);
+    border-radius: 50%;
+  }
+  &[data-compact] {
+    flex-direction: column;
+    padding-inline: 0;
+  }
+  &[data-compact] [data-coding-inbox-entry][aria-pressed='true'] {
+    color: var(--semantic-color-text-primary);
+    background: var(--son-thread-current);
+    box-shadow: var(--son-current-edge);
+    &:focus-visible { outline-offset: 0; }
+  }
+  & button:focus-visible {
+    outline: 2px solid var(--son-inkline-action, var(--semantic-color-focus-ring));
+    outline-offset: -2px;
+  }
+  & [data-coding-rail-collapse][aria-expanded='true'] {
+    margin-inline: 0 auto;
+  }
+  & [data-coding-rail-collapse][aria-expanded='false'] svg {
+    transform: scaleX(-1);
+  }
+  & [data-coding-things-switch='none'] {
+    color: var(--semantic-color-text-secondary);
+  }
+  & [data-coding-things-switch='all'] {
+    color: var(--semantic-color-text-primary);
+  }
+  @media (width<48rem), (pointer: coarse) {
+    & button {
+      min-width: 44px;
+      min-height: 44px;
+    }
+  }
+}
+.resume {
+  container-type: inline-size;
+  font: var(--semantic-typography-ui-primary);
+  color: var(--semantic-color-text-primary);
+  overflow-wrap: anywhere;
+  position: relative;
+  /* The wait takes no room of its own, and a short one says nothing. */
+  &[aria-busy="true"] > p {
+    position: absolute;
+    margin: 0;
+    animation: wait 200ms step-end;
+  }
+  & section {
+    margin-block-end: 1.5rem;
+  }
+  & h3 {
+    font-size: 0.875rem;
+    line-height: 1.4;
+    margin: 0 0 0.5rem;
+    padding-inline-start: 1rem;
+    font-weight: 500;
+    color: var(--semantic-color-text-secondary);
+  }
+  & button,
+  & a {
+    background: none;
+    border: none;
+    padding: 0.625rem 1rem;
+    display: flex;
+    box-sizing: border-box;
+    width: 100%;
+    align-items: center;
+    gap: 0.75rem;
+    border-radius: var(--son-action-radius);
+    text-align: start;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    min-height: 48px;
+  }
+  & span {
+    flex: 1;
+    min-width: 0;
+  }
+  & small {
+    display: block;
+    font-weight: 400;
+    font-size: 0.875rem;
+    color: var(--semantic-color-text-secondary);
+  }
+  & small[data-asks] {
+    font-weight: 600;
+    color: var(--semantic-color-text-primary);
+  }
+  & svg {
+    flex: none;
+    color: var(--son-inkline-action, var(--semantic-color-text-link));
+  }
+  /* Each group is a plate, as in Settings. */
+  & section > button,
+  & a {
+    position: relative;
+    background: var(--son-plate);
+    border-radius: 0;
+    & + :is(button, a)::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      inset-inline-start: 1rem;
+      border-block-start: 1px solid var(--semantic-color-border-secondary);
+    }
+  }
+  & :is(section > button, a):first-of-type {
+    border-start-start-radius: var(--son-popup-radius);
+    border-start-end-radius: var(--son-popup-radius);
+  }
+  & :is(section > button, a):last-of-type {
+    border-end-start-radius: var(--son-popup-radius);
+    border-end-end-radius: var(--son-popup-radius);
+  }
+  & :is(button, a):active { background: var(--son-appearance-active); }
+  @media (hover: hover) {
+    & :is(button, a):hover { background: var(--son-appearance-active); }
+  }
+  & a {
+    text-decoration: none;
+    color: inherit;
+  }
+  & button:focus-visible,
+  & a:focus-visible {
+    outline: 2px solid var(--semantic-color-focus-ring);
+    outline-offset: -2px;
+  }
+  /* Larger text on a phone: put the status under the title so it cannot squeeze the words. */
+  @container (width < 16rem) {
+    & section button {
+      flex-wrap: wrap;
+      row-gap: 0.25rem;
+    }
+    & section button > span {
+      flex-basis: calc(100% - 3rem);
+    }
+    & section button > small {
+      order: 1;
+      flex-basis: 100%;
+    }
+  }
+}
+.room { visibility: hidden; }
+@keyframes wait {
+  from { opacity: 0; }
+}
+/* The first line of the page: what it is, where it is, and the one thing to do with it at the end of the line. */
+.resume .hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 0.75rem;
+  row-gap: 0;
+  margin-block-end: 1.5rem;
+  background: var(--son-plate);
+  border-radius: var(--son-popup-radius);
+  & strong {
+    grid-area: 1 / 1;
+    font-weight: 600;
+  }
+  & small { grid-area: 2 / 1; }
+  & > svg { grid-area: 1 / 2 / 3; }
+  & span {
+    grid-area: 1 / 2 / 3;
+    display: flex;
+    gap: 0.25rem;
+    align-items: center;
+    font-weight: 400;
+    color: var(--semantic-color-text-secondary);
+  }
+  /* Going on with your work is the one next step here. Opening Settings is not. */
+  &[data-resume-session] :is(span, svg) { color: var(--semantic-color-text-link); }
+  @container (width < 16rem) {
+    grid-template-columns: minmax(0, 1fr);
+    & span { grid-area: 3 / 1; }
+  }
+}

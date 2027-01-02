@@ -1,0 +1,93 @@
+/* The File pane owns scrolling and keeps each viewer mounted. Only style
+   rendered prose; source, including its numbered gutter, stays native. */
+:root[data-son-appearance] [data-files-pane-file] [data-files-markdown] {
+	max-inline-size: 42rem;
+	margin-inline: auto;
+	padding-block: 1.25rem 2rem;
+	padding-inline: clamp(0px, 6% - 12px, 1.5rem);
+
+	& > [data-text-context="prose"] {
+		& > :is(h1, h2, h3, h4, h5, h6) {
+			font-weight: 600;
+			font-size: 1em;
+			line-height: 1.3;
+			overflow-wrap: anywhere;
+			&:not(:first-child) { margin-block-start: 1.25em; }
+		}
+		& > h1 { font-size: 1.75em; }
+		& > h2 { font-size: 1.3em; }
+		& > h3 { font-size: 1.125em; }
+		& > :is(p, ol, ul, blockquote, div:has(> table)):not(:first-child) { margin-block-start: .75em; }
+		& > :is(p, ol, ul), & > blockquote > p {
+			line-height: 1.625;
+			overflow-wrap: anywhere;
+		}
+		& > :is(ul, ol) > li + li { margin-block-start: .375em; }
+		& a { text-underline-offset: .18em; }
+		& a:focus-visible { outline: 2px solid var(--son-inkline-action); outline-offset: 2px; }
+	}
+}
+
+/* Use the same row for loading and loaded files. Allow Pi's extra download
+   status, Cancel and Share actions to wrap instead of clipping on phones. */
+:root[data-son-appearance] [data-files-pane-file] [data-files-foot] {
+	container: inkline-file-actions / inline-size;
+	block-size: auto;
+	flex-wrap: wrap;
+	padding-block: 4px;
+	border-block-start: 1px solid var(--son-appearance-border);
+	& button {
+		min-inline-size: 32px;
+		min-block-size: 32px;
+		border-radius: var(--son-action-radius);
+		&:focus-visible { outline: 2px solid var(--son-inkline-action); outline-offset: -2px; }
+		&[data-popup-open] { background: var(--son-thread-current); color: var(--son-inkline-action); }
+		@media (hover: hover) {
+			&:enabled:hover { background: var(--son-thread-current); color: var(--son-inkline-action); }
+		}
+	}
+	/* A narrow split may be smaller than a phone even on desktop. */
+	@container inkline-file-actions (width < 25rem) {
+		&:has(> [data-files-viewers]) > [data-files-facts] {
+			flex-basis: 100%;
+			white-space: normal;
+			overflow-wrap: anywhere;
+		}
+		& [data-files-viewers] { margin-inline-end: auto; }
+		& button { min-inline-size: 44px; min-block-size: 44px; }
+	}
+	/* Keep Pi's scaled phone targets even when the pane is narrow. */
+	@media (width < 48rem), (any-pointer: coarse) {
+		& button {
+			min-inline-size: max(48px, var(--semantic-dimension-size-x-large));
+			min-block-size: max(48px, var(--semantic-dimension-size-x-large));
+		}
+	}
+	& [data-files-viewers] {
+		padding-inline: 10px 6px;
+		background: var(--son-appearance-surface);
+		color: var(--son-inkline-action);
+		box-shadow: inset 0 0 0 1px var(--son-appearance-border);
+		font-weight: 600;
+	}
+}
+
+/* Keep the document editor's toolbar steady when swapping Edit for Done. */
+@media (width < 48rem), (any-pointer: coarse) {
+	:root[data-son-appearance] :is([data-markdown-documents-edit], [data-markdown-documents-done]) {
+		min-inline-size: 44px;
+		min-block-size: 44px;
+	}
+}
+
+/* Both native menus are portalled outside the File pane. */
+:root[data-son-appearance] :is([data-files-viewer-menu], [data-files-file-menu]) {
+	@media (prefers-reduced-motion: reduce) {
+		transform: none;
+		transition: none;
+	}
+	& :is([role="menuitemradio"], [role="menuitem"]) {
+		&[aria-checked="true"] { color: var(--semantic-color-text-primary); font-weight: 600; box-shadow: var(--son-current-edge); }
+		&[data-highlighted] { background: var(--son-thread-current); }
+	}
+}

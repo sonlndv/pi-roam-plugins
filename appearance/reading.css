@@ -1,0 +1,30 @@
+:root[data-son-appearance], [data-son-appearance-swatch] {
+  --son-system: system-ui, var(--primitive-font-family-sans-serif);
+  --son-calibri: Calibri, var(--primitive-font-family-sans-serif);
+  --son-system-mono: ui-monospace, monospace;
+  --son-reading: var(--primitive-font-family-sans-serif);
+}
+:root[data-son-appearance-ui='system'] { --semantic-font-family-ui: var(--son-system); }
+:root[data-son-appearance-ui='calibri'] { --semantic-font-family-ui: var(--son-calibri); }
+:root[data-son-appearance-code='system-mono'] { --semantic-font-family-code: var(--son-system-mono); }
+:root[data-son-appearance-reading='ui'] { --son-reading: var(--semantic-font-family-ui); }
+:root[data-son-appearance-reading='serif'], [data-sample-reading='serif'] { --son-reading: var(--primitive-font-family-serif); }
+:root[data-son-appearance-reading='system'], [data-sample-reading='system'] { --son-reading: var(--son-system); }
+:root[data-son-appearance-reading='geist'], [data-sample-reading='geist'] { --son-reading: var(--son-appearance-geist-ui); }
+:root[data-son-appearance-reading='calibri'], [data-sample-reading='calibri'] { --son-reading: var(--son-calibri); }
+:root[data-son-appearance-reading] { --semantic-font-family-prose: var(--son-reading); }
+
+@media (forced-colors: none) {
+  :root[data-son-appearance-syntax='contrast'] [data-transcript-markdown] pre,
+  [data-sample-syntax='contrast'] {
+    --semantic-color-text-code: light-dark(#17202b, #f4f6fb);
+    --semantic-color-text-code-comment: light-dark(#465060, #bac5d5);
+    --semantic-color-text-code-punctuation: light-dark(#394457, #d4dae4);
+    --semantic-color-text-code-keyword: light-dark(#61228f, #dbadff);
+    --semantic-color-text-code-function: light-dark(#004a8c, #91ceff);
+    --semantic-color-text-code-variable: light-dark(#133551, #edf3ff);
+    --semantic-color-text-code-string: light-dark(#075438, #8aebba);
+    --semantic-color-text-code-number: light-dark(#82300d, #ffc08f);
+    --semantic-color-text-code-type: light-dark(#00505c, #87e2f4);
+  }
+}

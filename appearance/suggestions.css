@@ -1,0 +1,39 @@
+/* A draft chip has no touch tooltip. Wrap the path so the filename at
+   the end survives, without changing the text Pi copies or sends. */
+:root[data-son-appearance] [data-composer-field] [data-mention-type="pi.files.file"] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-radius: var(--son-action-radius);
+}
+
+/* Pi measures to the viewport edge. Reserve the status bar above the
+   anchor while keeping Pi's ten-row, two-heading limit on tall screens. */
+:root[data-son-appearance] [data-suggestions][data-side="top"] {
+  max-block-size: min(
+    var(--available-height) - env(safe-area-inset-top, 0px),
+    10 * var(--row) + 2 * var(--heading) + 2 * var(--semantic-dimension-space-padding-x-small)
+  );
+}
+
+/* Keep the label ahead of the hint in the space left by the icon and folder action. */
+:root[data-son-appearance] [data-suggestions] [data-suggestion] {
+  min-block-size: var(--son-row-target);
+  border-radius: var(--son-action-radius);
+
+  & > span:first-of-type:not([data-suggestion-enter]) {
+    flex-shrink: 1;
+    min-inline-size: 0;
+    &:not(:nth-last-child(1 of span:not([data-suggestion-enter]))) { max-inline-size: 65%; }
+  }
+  & > span + span:not([data-suggestion-enter]) {
+    flex: 1 1 0px;
+    text-align: end;
+  }
+  &[data-highlighted]:not([data-disabled], [data-stale]) {
+    outline: 2px solid var(--son-inkline-action);
+    outline-offset: -2px;
+  }
+  @media (any-pointer: coarse) {
+    &:has(> [data-suggestion-enter]) { padding-block: 0; }
+  }
+}

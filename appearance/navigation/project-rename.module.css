@@ -1,0 +1,18 @@
+/* Keep Pi's link mounted and give only its name column to the temporary field. */
+:global([data-coding-rail] :where([data-coding-item], [data-coding-pinned-item])) > :has(> .rename) > :global(a[data-coding-row]) {
+  display: none;
+}
+.rename {
+  grid-row: 1;
+  grid-column: -3 / -2;
+  min-inline-size: 0;
+  margin-inline-start: calc(-1 * var(--semantic-dimension-space-padding-xx-small));
+}
+.rename .name {
+  min-inline-size: 0;
+  inline-size: 100%;
+  padding-block: 0;
+  padding-inline: var(--semantic-dimension-space-padding-xx-small);
+  background: var(--semantic-color-background-canvas);
+  font: var(--semantic-typography-ui-secondary);
+}

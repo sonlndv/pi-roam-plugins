@@ -1,0 +1,75 @@
+.scheme {
+  container: scheme / inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+.heading {
+  display: grid;
+  gap: 3px;
+}
+.heading strong {
+  font-weight: 600;
+  font-size: var(--editor-body);
+}
+.heading span {
+  color: var(--semantic-color-text-secondary);
+}
+.options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.options button {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 10px;
+  color: var(--semantic-color-text-secondary);
+  min-height: 44px;
+  border-radius: var(--son-action-radius);
+}
+.options button[aria-pressed='true'] {
+  background: var(--son-thread-current);
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline 1px;
+  text-underline-offset: 0.4em;
+}
+.options button:disabled {
+  cursor: progress;
+}
+.options svg {
+  color: inherit;
+}
+@container scheme (width < 30rem) {
+  .options,
+  .heading {
+    width: 100%;
+  }
+  .heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .options button {
+    padding: 4px 0;
+  }
+}
+@container scheme (width < 19rem) {
+  .options svg {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  .options button[aria-pressed='true'] {
+    outline: 2px solid Highlight;
+    text-decoration: underline;
+  }
+}

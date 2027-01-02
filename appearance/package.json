@@ -1,0 +1,48 @@
+{
+  "name": "son-appearance",
+  "version": "0.16.8",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit && pi-roam plugin check ."
+  },
+  "devDependencies": {
+    "@earendil-works/pi-roam": "1.12.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.3",
+    "typescript": "5.9.3"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-roam": "1.11.0 || 1.12.0"
+  },
+  "peerDependenciesMeta": {
+    "@earendil-works/pi-roam": {
+      "optional": true
+    }
+  },
+  "files": [
+    "/*.ts",
+    "/*.tsx",
+    "/*.css",
+    "/*.svg",
+    "fonts",
+    "navigation/*.ts",
+    "navigation/*.tsx",
+    "navigation/*.css",
+    "!navigation/*.test.ts",
+    "!/*.test.ts",
+    "plugin.json",
+    "tsconfig.json",
+    "CHANGELOG.md",
+    "ELANOR-ICON-NOTICE.md",
+    "device/*.ts",
+    "device/*.tsx",
+    "device/*.css",
+    "!device/*.test.ts"
+  ],
+  "description": "Colors, fonts, Float tabs, private project tags, personal sections and owner-only device readings.",
+  "keywords": [
+    "pi-roam-plugin"
+  ],
+  "license": "Apache-2.0"
+}

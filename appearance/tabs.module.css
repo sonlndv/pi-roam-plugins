@@ -1,0 +1,225 @@
+.path {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+	flex: 1 1 0%;
+	overflow: hidden;
+	margin-inline: 12px 8px;
+	border-inline-start: 1px solid var(--semantic-color-border-secondary);
+	padding-inline-start: 12px;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+.path bdi {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	max-width: 40%;
+}
+.path bdi:last-child {
+	max-width: 100%;
+	font-weight: 600;
+	color: var(--semantic-color-text-primary);
+}
+
+/* Keep is also in Tab actions. Give the tab title priority on a narrow split. */
+.keep {
+	--app-region: no-drag;
+	display: none;
+	align-items: center;
+	gap: 8px;
+	margin-inline-start: auto;
+	min-height: 30px;
+	border: none;
+	border-radius: var(--son-action-radius);
+	background: transparent;
+	padding-inline: 8px;
+	cursor: pointer;
+	color: var(--son-inkline-action, var(--semantic-color-text-link));
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: 500;
+	flex: none;
+}
+.keep span {
+	color: var(--semantic-color-text-secondary);
+	font-weight: 400;
+}
+@media (hover: hover) {
+	.keep:hover, .count:hover { background: var(--semantic-color-background-fill-ghost-hover); }
+}
+.keep:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+[data-pane-tabs]:has(> .keep) {
+	container: inkline-band / inline-size;
+}
+@container inkline-band (width < 23rem) {
+	.keep span { display: none; }
+}
+@container inkline-band (min-width: 20rem) {
+	.keep { display: inline-flex; }
+}
+.count {
+	--app-region: no-drag;
+	-webkit-tap-highlight-color: transparent;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 5px;
+	align-self: center;
+	flex: none;
+	min-inline-size: 44px;
+	min-block-size: 32px;
+	border: none;
+	border-radius: var(--son-action-radius);
+	color: var(--semantic-color-text-secondary);
+	background: transparent;
+	cursor: pointer;
+	font: var(--semantic-typography-ui-tertiary);
+}
+.count span {
+	min-inline-size: 20px;
+	padding-inline: 3px;
+	text-align: center;
+	font-variant-numeric: tabular-nums;
+	font-size: var(--semantic-typography-ui-secondary-font-size);
+	font-weight: 500;
+}
+.count[aria-expanded="true"] { color: var(--son-inkline-action); }
+.count::after {
+	content: "";
+	width: 5px;
+	height: 5px;
+	border: solid currentColor;
+	border-width: 0 1.5px 1.5px 0;
+	transform: translateY(-1px) rotate(45deg);
+}
+.count[aria-expanded="true"] {
+	background: var(--semantic-color-background-fill-ghost-hover);
+}
+:is(.count, .keep):enabled {
+	transition: background-color var(--son-motion-press) var(--son-motion-ease);
+}
+:is(.count, .keep):enabled:active {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+	transition: none;
+}
+.count:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+	outline-offset: -2px;
+}
+/* As tall as the add button beside them, tabs.css. */
+@media (any-pointer: coarse) {
+	:is(.count, .keep) { min-block-size: 44px; }
+}
+[data-coding-strip] .count {
+	margin-inline-start: auto;
+	min-block-size: 44px;
+}
+.menu[role="menu"] {
+	inline-size: min(17rem, var(--available-width));
+}
+.sheet {
+	container: son-tab-sheet / inline-size;
+	display: flex;
+	flex-direction: column;
+	max-block-size: 70dvh;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+/* Pi squares the current row to meet its dividers. This sheet has none. */
+.sheet.sheet [data-pane-pick] {
+	border-radius: var(--son-action-radius);
+}
+.sheet > :first-child {
+	overflow-y: auto;
+	min-block-size: 48px;
+	overscroll-behavior: contain;
+}
+.sheet > :last-child {
+	flex: none;
+}
+/* Let the pending row and Keep scroll together even when the close actions
+   would leave too little room in the tab list at larger text sizes. */
+.sheet:has([data-son-keep-preview]) > :first-child {
+	flex: none;
+	overflow: visible;
+}
+[data-son-keep-preview] {
+	min-block-size: 44px;
+	grid-template-columns: minmax(0, 1fr);
+}
+[data-son-keep-preview] > :first-child {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+[data-son-keep-preview] > :last-child:not(:first-child):empty {
+	display: none;
+}
+/* Elanor normally reserves one icon width for an end adornment. */
+.menu [data-pane-pick] > :has(> .preview) {
+	inline-size: auto;
+	gap: 4px;
+}
+.sheet [data-pane-pick]:has(.preview) {
+	grid-template-columns: var(--semantic-dimension-size-icon) minmax(0, 1fr) auto;
+}
+/* Give the filename the full row at narrow widths and large text sizes. */
+@container son-tab-sheet (inline-size < 16rem) {
+	.sheet [data-pane-pick]:has(.preview) {
+		grid-template-columns: var(--semantic-dimension-size-icon) minmax(0, 1fr);
+		grid-template-areas: "title title" "icon preview";
+		row-gap: 0;
+	}
+	.sheet [data-pane-pick]:has(.preview) > :first-child {
+		grid-area: icon;
+	}
+	.sheet [data-pane-pick]:has(.preview) > :nth-child(2) {
+		grid-area: title;
+		white-space: normal;
+		overflow-wrap: anywhere;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+	}
+	.sheet [data-pane-pick] > :has(> .preview) {
+		grid-area: preview;
+		justify-self: start;
+		inline-size: auto;
+	}
+}
+.preview {
+	white-space: nowrap;
+	font: var(--semantic-typography-ui-tertiary);
+	padding: 2px 6px;
+	color: var(--son-inkline-action);
+	background: var(--semantic-color-background-surface);
+	border-radius: var(--son-action-radius);
+}
+.dot {
+	display: inline-block;
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--semantic-color-icon-information);
+}
+
+/* The list is a column of contiguous rows, not a second strip of pills. */
+:is(.sheet, .menu) [data-pane-pick] {
+	border-radius: 0;
+	inline-size: 100%;
+}
+:is(.sheet, .menu) [data-pane-pick][aria-current="true"] {
+	color: var(--semantic-color-text-primary);
+	background: var(--son-thread-current);
+	box-shadow: var(--son-current-edge);
+	font-weight: 600;
+}
+:is(.sheet, .menu) [data-pane-pick]:is(:focus-visible, [data-highlighted]) {
+	outline: 2px solid var(--semantic-color-focus-ring);
+	outline-offset: -2px;
+}
+@media (forced-colors: active) {
+	:is(.sheet, .menu) [data-pane-pick][aria-current="true"] {
+		border-inline-start: 3px solid Highlight;
+	}
+}

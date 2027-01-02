@@ -1,0 +1,41 @@
+/* On a short line the decorative tile can leave only three letters of
+   the title visible. Preserve the complete name and the workspace. */
+:root[data-son-appearance] [data-things-thing-settings="here"] [data-things-head] {
+  container: son-tool-title / inline-size;
+  @container son-tool-title (width < 13rem) {
+    & > span[aria-hidden="true"] { display: none; }
+    & [data-things-name] { white-space: normal; overflow-wrap: anywhere; }
+  }
+}
+
+/* Only the Agent to agent and Terminal tools settings lists, not Make forms. */
+:root[data-son-appearance] [data-switches-settings]:has([data-switch="answer"], [data-switch="capture"])
+  label > span:first-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+:root[data-son-appearance] [data-codemode-settings] {
+  container: son-code-options / inline-size;
+}
+
+/* Reserve the complete token count and unit before measuring the row label. */
+:root[data-son-appearance] [data-codemode-settings] [data-codemode-budget][data-iconless] {
+  grid-template-columns: minmax(0, 1fr) max-content;
+  @container son-code-options (width < 16rem) {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: .25rem;
+    row-gap: .125rem;
+    & > span:last-child { justify-content: flex-start; }
+    & [role="combobox"] {
+      block-size: auto;
+      min-block-size: 44px;
+      max-inline-size: 100%;
+      & > span:first-child { white-space: normal; overflow-wrap: anywhere; }
+    }
+  }
+  & > span:first-child {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

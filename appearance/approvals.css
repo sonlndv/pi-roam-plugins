@@ -1,0 +1,265 @@
+/* Make reviews have paired request actions. An interface starts with a
+   single Kind picker instead of a Name field. Role reviews have their own
+   beneficiary-specific rules below. */
+@media (any-pointer: coarse), (width < 48rem) {
+  :root[data-son-appearance] [data-sheet-frame]:where(
+    :not(:has([data-role-request-beneficiary])):has(
+      div [data-iconless] input[type="text"],
+      div > div > ul > li > button[data-iconless]
+    ):has(div > button[data-hierarchy="tertiary"]):has(div > button[data-hierarchy="primary"])
+  ) {
+    /* Only the menu trigger is short; Pi's narrow picker is already larger. */
+    & header + div > div > ul:first-child > li:only-child > button[data-iconless][aria-haspopup="menu"],
+    & [data-sheet-close],
+    & header + div [data-iconless] input[type="text"],
+    & header + div div:has(> button[data-hierarchy="tertiary"]):has(> button[data-hierarchy="primary"]) > button {
+      min-block-size: 44px;
+      min-inline-size: 44px;
+    }
+  }
+}
+
+/* Pi's text zoom can leave less than ten rem for the whole list. Give the
+   requester its own line and spend the remaining height on the question. */
+:root[data-son-appearance] [data-coding-inbox] {
+  container: son-inbox / inline-size;
+
+  @container son-inbox (width < 12rem) {
+    /* The icon stays beside the page name; its description uses the full width. */
+    & [data-things-head]:has(> [aria-hidden="true"]):has(> div) {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: .25rem .5rem;
+      padding-block: 0 .25rem;
+
+      & > [aria-hidden="true"] {
+        inline-size: 1.75rem;
+        block-size: 1.75rem;
+      }
+
+      & > div {
+        display: contents;
+      }
+
+      & > div > p {
+        grid-column: 1 / -1;
+      }
+    }
+
+    /* Pi reserves a tall touch area above one-line tabs. These wrap instead. */
+    & h3:has(> [role="tablist"]) {
+      padding-block-start: 0;
+    }
+
+    /* Until there is History, the count sits in a plain heading. */
+    & h3:has([data-coding-inbox-count]):not(:has([role="tablist"])) {
+      padding-block-start: .5rem;
+    }
+
+    & [role="tablist"] {
+      margin-block-start: 0;
+    }
+
+    & [role="tablist"] [role="tab"] {
+      min-block-size: 44px;
+      padding-block: .25rem .375rem;
+      padding-inline: .125rem;
+      overflow-wrap: anywhere;
+    }
+
+    & [role="tab"] + [role="tab"] {
+      flex-shrink: 0;
+      max-inline-size: 50%;
+    }
+
+    & [role="tab"] > :has(> [data-coding-inbox-count]) {
+      gap: .25rem;
+    }
+
+    & [role="tabpanel"] {
+      padding-block-start: 0;
+    }
+
+    & [data-coding-inbox-item] {
+      padding: .5rem .375rem .75rem;
+    }
+
+    /* Requester at full width, then its icon, time and More on one line.
+       Reset Pi's offsets for a shared first line. */
+    & [data-coding-inbox-item] div:has(> div > time) {
+      grid-template-columns: auto minmax(0, 1fr);
+      padding-block-start: 0;
+
+      & > div:first-child {
+        display: contents;
+
+        & > :first-child {
+          grid-row: 3;
+          margin-block: 0;
+        }
+
+        & > p {
+          grid-column: 1 / -1;
+        }
+      }
+
+      & > div:has(> time) {
+        grid-row: 3;
+        grid-template-columns: minmax(0, 1fr) auto;
+        justify-items: start;
+        margin-block: 0 -.25rem;
+      }
+
+      & [data-coding-inbox-more] {
+        margin-inline-end: -.375rem;
+      }
+
+      /* A byline and name wrap together, up to three lines. */
+      & p:has(> [data-coding-inbox-title]) {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 3;
+        overflow: hidden;
+
+        & > * {
+          max-inline-size: none;
+          white-space: normal;
+          overflow-wrap: anywhere;
+        }
+      }
+    }
+  }
+}
+
+/* The Inbox opener stretches over the row via ::after. Keep the separate
+   overflow menu above it, and distinguish current from keyboard focus. */
+:root[data-son-appearance] [data-coding-inbox-item] {
+  padding-inline: .75rem;
+  border-color: var(--son-appearance-border);
+
+  &:has([data-coding-inbox-row][aria-current="true"]) {
+    background-color: var(--son-thread-current);
+    box-shadow: var(--son-current-edge);
+  }
+
+  /* A resting scale of 1 still contains ::after, shrinking the row's touch
+     target and focus ring to its text. */
+  & [data-coding-inbox-row] {
+    scale: none;
+  }
+
+  & [data-coding-inbox-row] > span:first-child {
+    font-weight: 600;
+  }
+
+  & [data-coding-inbox-reason] {
+    color: color-mix(in srgb, var(--semantic-color-text-secondary) 80%, var(--semantic-color-text-primary));
+  }
+
+  & [data-coding-inbox-row]:focus-visible::after {
+    outline: 2px solid var(--son-inkline-action);
+    outline-offset: -2px;
+  }
+}
+
+:root[data-son-appearance] [data-coding-inbox-detail] {
+  & [data-coding-inbox-title] {
+    font-weight: 600;
+    color: var(--semantic-color-text-primary);
+  }
+
+  & [data-coding-inbox-subtitle] a {
+    color: var(--son-inkline-action);
+    max-inline-size: 100%;
+    block-size: auto;
+    white-space: normal;
+  }
+
+  & > header h2 {
+    font-weight: 600;
+    text-wrap: pretty;
+  }
+}
+
+:root[data-son-appearance] [data-transcript-entry="pi.things.request"] [data-reveal-border] {
+  background-color: var(--son-appearance-surface);
+  border-color: var(--son-appearance-border);
+  border-radius: var(--son-popup-radius);
+}
+
+/* The full review can be in the Inbox or a portal opened from a request
+   card. Only the native action group determines which choices are primary. */
+:root[data-son-appearance] :is(
+  [data-coding-inbox-detail],
+  [data-transcript-entry="pi.things.request"],
+  [data-sheet-frame]:has([data-role-request-beneficiary])
+) {
+  & [data-role-request-beneficiary] {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  & [data-semantic="negative"] [role="alert"] {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  & div:has(> button[data-hierarchy="tertiary"]):has(> button[data-hierarchy="primary"]) {
+    max-inline-size: 100%;
+    padding: .25rem;
+
+    & > button[data-hierarchy] {
+      @media (pointer: fine) and (width >= 48rem) {
+        min-block-size: 36px;
+      }
+      max-inline-size: 100%;
+      block-size: auto;
+      padding: .375rem .875rem;
+      border-radius: var(--son-action-radius);
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    & > button[data-semantic="neutral"]:enabled:not(
+      [data-disabled], [aria-disabled="true"], [data-pending], [aria-busy="true"], [inert] *
+    ) {
+      &[data-hierarchy="tertiary"] {
+        color: var(--semantic-color-text-primary);
+        border: 1px solid var(--son-appearance-border);
+      }
+
+      &[data-hierarchy="primary"] {
+        background-color: var(--son-inkline-action);
+        color: var(--son-inkline-on-action);
+        font-weight: 600;
+
+        @media (hover: hover) {
+          &:hover { background-color: color-mix(in srgb, var(--son-inkline-action) 90%, var(--semantic-color-text-primary)); }
+        }
+      }
+    }
+  }
+}
+
+:root[data-son-appearance] :is(
+  [data-coding-inbox], [data-coding-inbox-detail], [data-request-pane]:has([data-coding-inbox-detail]),
+  [data-sheet-frame]:has([data-coding-inbox-detail], [data-role-request-beneficiary]),
+  [data-transcript-entry="pi.things.request"]
+) {
+  & :is(button:not([data-coding-inbox-row]), a, [role="tab"], textarea, [data-coding-answer]):focus-visible {
+    outline: 2px solid var(--son-inkline-action);
+    outline-offset: 2px;
+  }
+
+  & :is([data-iconless], [role="tab"]):focus-visible {
+    outline-offset: -2px;
+  }
+
+  @media (any-pointer: coarse), (width < 48rem) {
+    & :is(button, [role="tab"], [data-coding-inbox-subtitle] a, label:has([data-coding-answer])) {
+      min-block-size: 44px;
+      min-inline-size: 44px;
+    }
+  }
+}
